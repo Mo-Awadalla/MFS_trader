@@ -1,0 +1,22 @@
+[Unit]
+Description=MFS Alpaca paper window %i
+After=network-online.target
+Wants=network-online.target mfs-watch@%i.service mfs-backup.timer
+
+[Service]
+Type=exec
+User=mfs
+WorkingDirectory=/opt/mfs
+StateDirectory=mfs
+UMask=0077
+EnvironmentFile=/etc/mfs/window-%i.env
+EnvironmentFile=/etc/mfs/alpaca.env
+ExecStartPre=/opt/mfs/.venv/bin/mfs-engine --config /etc/mfs/paper.toml paper-check --experiment-root /var/lib/mfs/registry --experiment-uuid ${UUID} --experiment-hash ${HASH} --session-kind ${KIND}
+ExecStart=/opt/mfs/.venv/bin/mfs-engine --config /etc/mfs/paper.toml paper-run --experiment-root /var/lib/mfs/registry --experiment-uuid ${UUID} --experiment-hash ${HASH} --session-kind ${KIND} --session-id %i --frequency ${FREQUENCY} --out-dir /var/lib/mfs/run --broker alpaca_paper --confirm-paper-broker $WINDOW
+Restart=on-abnormal
+RestartSec=30
+TimeoutStopSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

@@ -245,7 +245,7 @@ def run_wfa(
     all_oos_returns: list[pd.Series] = []
 
     for i, (train_start, train_end, test_start, test_end) in enumerate(fold_tuples):
-        train_df = df.loc[train_start:train_end]
+        train_df = df.loc[(df.index >= train_start) & (df.index < train_end)]
         test_df = df.loc[test_start:test_end]
 
         if train_df.empty or test_df.empty:
@@ -255,6 +255,13 @@ def run_wfa(
         try:
             fitted_params = train_fn(train_df, **train_kwargs)
             test_metrics = test_fn(test_df, fitted_params)
+            forecast = test_metrics.get("returns")
+            if isinstance(forecast, pd.Series) and not forecast.empty:
+                if not isinstance(forecast.index, pd.DatetimeIndex):
+                    if len(forecast) != len(test_df):
+                        raise ValueError("partial positional returns need timestamps")
+                    forecast = forecast.set_axis(test_df.index)
+                all_oos_returns.append(forecast)
         except Exception as e:
             log.error("wfa_fold_failed", fold=i, error=str(e))
             result.folds.append(
@@ -281,9 +288,6 @@ def run_wfa(
         )
         result.folds.append(fold)
 
-        if "returns" in test_metrics and isinstance(test_metrics["returns"], pd.Series):
-            all_oos_returns.append(test_metrics["returns"])
-
         log.info(
             "wfa_fold_complete",
             fold=i,
@@ -292,9 +296,10 @@ def run_wfa(
             sharpe=test_metrics.get("sharpe", 0),
         )
 
-    # Aggregate OOS metrics
-    result.aggregate_metrics = _aggregate_metrics(result.folds, all_oos_returns)
-    result.oos_returns = pd.concat(all_oos_returns) if all_oos_returns else pd.Series(dtype=float)
+    # Fold order determines which forecast was available first, not the return magnitude.
+    pooled = pd.concat(all_oos_returns) if all_oos_returns else pd.Series(dtype=float)
+    result.oos_returns = pooled.loc[~pooled.index.duplicated(keep="first")].sort_index()
+    result.aggregate_metrics = _aggregate_metrics(result.folds, result.oos_returns)
 
     # Evaluate pass/fail
     _evaluate_pass_fail(result, pass_criteria)
@@ -302,7 +307,7 @@ def run_wfa(
     return result
 
 
-def _aggregate_metrics(folds: list[WFAFold], all_returns: list[pd.Series]) -> dict[str, float]:
+def _aggregate_metrics(folds: list[WFAFold], pooled: pd.Series) -> dict[str, float]:
     """Aggregate OOS metrics across all folds."""
     if not folds:
         return {}
@@ -324,16 +329,8 @@ def _aggregate_metrics(folds: list[WFAFold], all_returns: list[pd.Series]) -> di
         "num_valid_folds": sum(1 for f in folds if "error" not in f.test_metrics),
     }
 
-    # Concatenated OOS Sharpe (treating all OOS returns as one series)
-    if all_returns:
-        combined = pd.concat(all_returns)
-        if len(combined) > 1 and combined.std() > 0:
-            ann_factor = 252
-            agg["oos_sharpe"] = float(combined.mean() * ann_factor / (combined.std() * np.sqrt(ann_factor)))
-        else:
-            agg["oos_sharpe"] = 0.0
-    else:
-        agg["oos_sharpe"] = 0.0
+    volatility = pooled.std() if len(pooled) > 1 else 0.0
+    agg["oos_sharpe"] = float(pooled.mean() * np.sqrt(252) / volatility) if volatility > 0 else 0.0
 
     # Profit concentration — does one fold dominate?
     positive_returns = [r for r in returns if r > 0]
@@ -374,7 +371,7 @@ def _evaluate_pass_fail(result: WFAResult, criteria: dict[str, float]) -> None:
         )
 
     result.failure_reasons.extend(failures)
-    result.passed = len(failures) == 0
+    result.passed = not result.failure_reasons
 
 
 # Import numpy at the end to avoid circular imports in type hints

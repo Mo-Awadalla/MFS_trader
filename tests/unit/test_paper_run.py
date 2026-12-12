@@ -32,6 +32,7 @@ from engine.paper_binding import open_bound_paper_db
 from engine.paper_evidence import PaperLedger, digest
 from engine.paper_guard import PaperRunnerOwnership
 from engine.paper_run import PaperRunConfig, PaperRunLoop
+from engine.paper_session import run_simulated_paper_drills
 from engine.paper_strategy import BROKER_PAPER_EXECUTION_MODE
 from execution.alpaca.adapter import AlpacaAdapter
 from execution.base import OrderSide, OrderType
@@ -157,6 +158,17 @@ def test_distinct_sessions_have_real_times_separate_from_watermarks(setup):
     assert payload["bar_cycle_report"]["bar_cycle_completion"] == 1
     assert payload["bar_cycles"][0]["expected_at"] == "2024-04-09T20:00:00+00:00"
     assert payload["bar_cycles"][0]["input_data_watermark"] == "2024-04-09 00:00:00+00:00"
+
+
+@pytest.mark.parametrize("targets", [
+    {"window_market_sessions": 2}, {"window_calendar_days": 7},
+    {"window_market_sessions": 5, "window_calendar_days": 7},
+])
+def test_cycle_limit_cannot_be_shadowed_by_window_targets(setup, targets):
+    _, _, _, rc, db = setup
+    with pytest.raises(ValueError, match="max_cycles"):
+        replace(rc, max_cycles=1, **targets)
+    assert not db.exists()
 
 
 def test_repeated_static_bars_do_not_manufacture_cycles(setup):
@@ -400,12 +412,8 @@ def test_immutable_completed_session_cannot_trade_again(setup):
     assert broker.connections == 0
 
 
-def test_operator_overrides_are_notes_not_trades_or_drill_proof(setup):
-    _, _, _, rc, db = setup
-    claimed = replace(rc, window_trades=1000, insufficient_activity_override_approved=True,
-                      kill_switch_drill={"new_orders_blocked": True, "kill_switch_drill_evidence_exists": True},
-                      slippage_samples=({"actual_slippage_bps": 1, "expected_slippage_bps": 5},))
-    result = make_loop(setup, run_config=claimed).run(bars(), db)
+def test_idle_simulation_produces_no_trade_or_drill_evidence(setup):
+    result = make_loop(setup).run(bars(), setup[-1])
     payload = json.loads(Path(result.evidence_path).read_text())
     assert payload["window"]["trades"] == 0
     assert payload["slippage_samples"] == []
@@ -666,7 +674,13 @@ def qualified_ma(tmp_path):
         experiment_uuid=exp.uuid, experiment_hash=exp.experiment_hash, experiment_root=registry.root,
         session_id="qualified", max_cycles=1, data_grace_seconds=60,
     )
-    yield config, parameters, run_config, Clock(), tmp_path / "qualified.sqlite"
+    run_simulated_paper_drills(
+        registry=registry, config=config, experiment_uuid=exp.uuid,
+        experiment_hash=exp.experiment_hash, operator="test", session_id="drills",
+    )
+    clock = Clock()
+    clock.now = datetime(2024, 4, 10, 13, 30, tzinfo=UTC)
+    yield config, parameters, run_config, clock, tmp_path / "qualified.sqlite"
     registry.close()
 
 

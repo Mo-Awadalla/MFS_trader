@@ -23,6 +23,7 @@ from config.schema import (
 )
 from engine import cli
 from engine.paper_evidence import digest
+from engine.paper_session import run_simulated_paper_drills
 from experiments.backfill import build_bb_aapl_1d_default_snapshot
 from experiments.models import ExperimentDraft, PromotionStatus
 from experiments.registry import ExperimentRegistry
@@ -214,6 +215,20 @@ def test_paper_run_cli_refuses_alpaca_paper_before_broker_construction(
         registry.close()
 
 
+@pytest.mark.parametrize("claim", [
+    ["--window-trades", "100"], ["--window-unplanned-interruptions", "0"],
+    ["--insufficient-activity-override-approved"], ["--slippage-samples-json", "[]"],
+    ["--kill-switch-drill-json", "{}"],
+])
+def test_paper_run_rejects_operator_supplied_activity(claim, tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--config", "unused.toml", "paper-run", "--session-id", "s",
+                  "--experiment-root", str(tmp_path / "store"), "--experiment-uuid", "u",
+                  "--experiment-hash", "a" * 64, *claim])
+    assert exc.value.code == 2
+    assert not (tmp_path / "store").exists()
+
+
 @pytest.mark.parametrize("command", ["paper-trade-ma", "paper-dry-run-ma"])
 def test_retired_legacy_cli_cannot_load_configuration(command, monkeypatch):
     def forbidden(*args, **kwargs):
@@ -260,6 +275,10 @@ def qualified_ma(tmp_path, monkeypatch, request):
     registry.transition_promotion_status(experiment.uuid, PromotionStatus.VALIDATION_RUNNING)
     registry.transition_promotion_status(experiment.uuid, PromotionStatus.VALIDATION_PASSED)
     experiment = enter_paper_ops(registry, experiment.uuid)
+    run_simulated_paper_drills(
+        registry=registry, config=config, experiment_uuid=experiment.uuid,
+        experiment_hash=experiment.experiment_hash, operator="test", session_id="drills",
+    )
     monkeypatch.setattr(cli, "load_config", lambda *a, **k: config)
     from engine.shakedown import make_synthetic_bars
     monkeypatch.setattr("data.pipeline.load_bars", lambda *a, **k: make_synthetic_bars(n=240, seed=21))
@@ -282,6 +301,18 @@ def test_cli_wrong_data_origin_precedes_credentials(qualified_ma, monkeypatch, u
     monkeypatch.setattr(cli, "get_broker_creds", forbidden)
     monkeypatch.setattr(cli, "AlpacaAdapter", forbidden)
     assert cli.main(args) == 1
+
+
+def test_conflicting_paper_limits_refused_before_broker(qualified_ma, tmp_path, monkeypatch, capsys):
+    _, _, _, args = qualified_ma
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("conflicting paper limits reached credentials")
+
+    monkeypatch.setattr(cli, "get_broker_creds", forbidden)
+    assert cli.main([*args, "--window-market-sessions", "2"]) == 1
+    assert "max_cycles" in capsys.readouterr().err
+    assert not (tmp_path / "output" / "paper_run.sqlite").exists()
 
 
 def test_cli_wrong_checkpoint_precedes_credentials(qualified_ma, tmp_path, monkeypatch):

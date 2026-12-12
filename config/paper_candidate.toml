@@ -1,0 +1,62 @@
+# New hypothesis only. The operator must qualify and admit an experiment separately.
+mode = "paper"
+strategy_name = "dual_ma_crossover"
+strategy_version = "0.1.0"
+strategies_enabled = ["ma"]
+paper_data_source = "alpaca"
+
+[paper_candidate]
+account_equity = 100000.0
+fast_windows = [5, 10, 20]
+slow_windows = [30, 50, 100]
+
+[paper_candidate.parameters]
+fast_ma_window = 20
+slow_ma_window = 100
+trend_filter_active = true
+
+[paper_risk]
+# Supply the source and review date of your classification before evaluating.
+source = ""
+as_of = ""
+
+[paper_risk.sectors]
+AAPL = "Technology"
+
+[[brokers]]
+name = "alpaca"
+asset_class = "equity"
+api_key_env = "ALPACA_API_KEY"
+api_secret_env = "ALPACA_API_SECRET"
+base_url = "https://paper-api.alpaca.markets"
+data_url = "https://data.alpaca.markets"
+is_paper = true
+
+[[data]]
+symbols = ["AAPL"]
+asset_class = "equity"
+bar_frequency_raw = "15min"
+target_frequencies = []
+start_date = "2024-01-02"
+adjustment = "split_dividend"
+storage_dir = "data/parquet/paper"
+
+[portfolio]
+sizing_method = "fixed_fraction"
+per_position_risk_pct = 0.000005
+execution_mode = "signal_transition"
+min_notional_delta = 2.0
+
+[monitoring]
+watchdog_enabled = true
+heartbeat_interval_seconds = 30
+watchdog_heartbeat_timeout_seconds = 120
+
+[live_deployment]
+authorized = false
+paper_submit_enabled = false
+paper_order_type = "market"
+allow_short = false
+max_notional_per_order = 25.0
+max_paper_session_notional = 100.0
+max_open_paper_exposure = 100.0

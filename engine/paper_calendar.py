@@ -16,7 +16,7 @@ Only pandas and the standard library are used; no market-calendar dependency.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -66,6 +66,23 @@ class MarketCalendar:
     early_close: time
     holidays: frozenset[date]
     early_closes: frozenset[date]
+    defer_close: bool = False
+
+    def previous_session(self, day: date) -> MarketSession:
+        day -= timedelta(days=1)
+        while not self.is_session(day):
+            day -= timedelta(days=1)
+        return self.session(day)
+
+    def _due(self, session: MarketSession, step: timedelta | None) -> list[ExpectedCycle]:
+        cycles = _session_cycles(session, step)
+        if not self.defer_close:
+            return cycles
+        # A closed-market signal cannot use a fresh executable quote until the next open.
+        previous = self.previous_session(session.session_date)
+        prior_close = _session_cycles(previous, step)[-1]
+        return [replace(prior_close, expected_at=session.open_utc,
+                        market_session=session.session_date.isoformat()), *cycles[:-1]]
 
     def declaration(self) -> dict[str, str]:
         return {
@@ -124,7 +141,7 @@ class MarketCalendar:
         last_day = end_utc.astimezone(NEW_YORK).date()
         cycles: list[ExpectedCycle] = []
         for session in self.sessions_between(first_day, last_day):
-            for cycle in _session_cycles(session, step):
+            for cycle in self._due(session, step):
                 if start_utc <= cycle.expected_at <= end_utc:
                     cycles.append(cycle)
         return cycles
@@ -142,15 +159,21 @@ class MarketCalendar:
             day = ts.date()
             if not self.is_session(day):
                 return None
-            return _daily_cycle(self.session(day))
-        day = ts.astimezone(NEW_YORK).date()
-        if not self.is_session(day):
-            return None
-        session = self.session(day)
-        for cycle in _session_cycles(session, step):
-            if cycle.bar_start_utc == ts.to_pydatetime():
-                return cycle
-        return None
+            cycle = _daily_cycle(self.session(day))
+        else:
+            day = ts.astimezone(NEW_YORK).date()
+            if not self.is_session(day):
+                return None
+            cycle = next((item for item in _session_cycles(self.session(day), step)
+                          if item.bar_start_utc == ts.to_pydatetime()), None)
+            if cycle is None:
+                return None
+        if self.defer_close and cycle.expected_at == self.session(day).close_utc:
+            day += timedelta(days=1)
+            while not self.is_session(day):
+                day += timedelta(days=1)
+            return replace(cycle, expected_at=self.session(day).open_utc, market_session=day.isoformat())
+        return cycle
 
 
 def cadence(frequency: str) -> timedelta | None:
@@ -241,7 +264,7 @@ _NYSE_EARLY_CLOSES = frozenset(
     )
 )
 
-XNYS_PAPER_CALENDAR = MarketCalendar(
+_XNYS_2026 = MarketCalendar(
     calendar_id="XNYS-mfs",
     version="2026.1",
     timezone="America/New_York",
@@ -254,8 +277,22 @@ XNYS_PAPER_CALENDAR = MarketCalendar(
     early_closes=_NYSE_EARLY_CLOSES,
 )
 
+XNYS_PAPER_CALENDAR = replace(
+    _XNYS_2026, version="2028.1", coverage_end=date(2028, 12, 31),
+    holidays=_NYSE_HOLIDAYS | frozenset(map(date.fromisoformat, (
+        "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+        "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+        "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19",
+        "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25",
+    ))),
+    early_closes=_NYSE_EARLY_CLOSES | frozenset(map(date.fromisoformat, (
+        "2027-11-26", "2028-07-03", "2028-11-24",
+    ))),
+)
+BROKER_CALENDAR = replace(XNYS_PAPER_CALENDAR, version="2028.1-observed", defer_close=True)
 PAPER_CALENDARS = {
-    (XNYS_PAPER_CALENDAR.calendar_id, XNYS_PAPER_CALENDAR.version): XNYS_PAPER_CALENDAR,
+    (cal.calendar_id, cal.version): cal
+    for cal in (_XNYS_2026, XNYS_PAPER_CALENDAR, BROKER_CALENDAR)
 }
 
 

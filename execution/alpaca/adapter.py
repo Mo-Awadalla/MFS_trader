@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import requests
@@ -33,6 +33,9 @@ from execution.base import (
     BrokerPosition,
     QuoteEvidence,
 )
+
+if TYPE_CHECKING:
+    from portfolio.accounting import AccountHistory
 
 log = structlog.get_logger(__name__)
 
@@ -156,25 +159,26 @@ class AlpacaAdapter(BrokerAdapter):
         # requests preserves custom APCA headers on redirects, even across origins.
         kwargs["allow_redirects"] = False
 
-        for attempt in range(MAX_RETRIES):
+        attempts = MAX_RETRIES if method == "GET" else 1
+        for attempt in range(attempts):
             try:
                 resp = self._session.request(method, url, **kwargs)
                 # Retry on 429 (rate limit)
-                if resp.status_code == 429 and attempt < MAX_RETRIES - 1:
+                if resp.status_code == 429 and attempt < attempts - 1:
                     wait = RETRY_BACKOFF * (2 ** attempt)
                     log.warning("alpaca_rate_limited", retry=attempt + 1, wait=wait)
                     time.sleep(wait)
                     continue
                 return resp
             except requests.exceptions.Timeout:
-                if attempt < MAX_RETRIES - 1:
+                if attempt < attempts - 1:
                     wait = RETRY_BACKOFF * (2 ** attempt)
                     log.warning("alpaca_timeout", retry=attempt + 1, wait=wait)
                     time.sleep(wait)
                     continue
                 raise
             except requests.exceptions.ConnectionError:
-                if attempt < MAX_RETRIES - 1:
+                if attempt < attempts - 1:
                     wait = RETRY_BACKOFF * (2 ** attempt)
                     log.warning("alpaca_connection_error", retry=attempt + 1, wait=wait)
                     time.sleep(wait)
@@ -308,6 +312,13 @@ class AlpacaAdapter(BrokerAdapter):
             return resp.json()
         except Exception as exc:
             raise RuntimeError(f"Alpaca {resource} unavailable: {exc}") from exc
+
+    def get_paper_history(self) -> AccountHistory:
+        from execution.alpaca.history import paper_history
+
+        if self._base_url != "https://paper-api.alpaca.markets":
+            raise ValueError("account history requires the Alpaca paper origin")
+        return paper_history(self._read_truth, self.get_account().account_id, datetime.now(UTC))
 
     def get_open_orders(self) -> list[BrokerOrderResponse]:
         """Fetch verified open orders; an incomplete or invalid snapshot raises."""
@@ -566,6 +577,8 @@ class AlpacaAdapter(BrokerAdapter):
 
     def _parse_order_response(self, data: dict[str, Any], client_order_id: str) -> BrokerOrderResponse:
         """Parse Alpaca order JSON into BrokerOrderResponse."""
+        if data.get("client_order_id") != client_order_id:
+            raise ValueError("Alpaca returned another client order")
         alpaca_status = data.get("status", "new")
         internal_status = ALPACA_STATUS_MAP.get(alpaca_status, "UNKNOWN")
 

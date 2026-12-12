@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from config.schema import BrokerConfig, Config
+from engine.paper_calendar import resolve_calendar
 from engine.paper_evidence import PaperLedger, derive_observations, instant
 from execution.base import (
     BrokerAdapter,
@@ -237,6 +238,9 @@ def build_paper_ops_smoke_report(
         observed = {"window": {}, "bar_cycle_report": {}, "drill_proved": False}
     window = observed["window"]
     bar_cycle = observed["bar_cycle_report"]
+    if session.get("session_type") == "alpaca_paper_smoke":
+        if session.get("portfolio_state") != "KNOWN" or session.get("observations", {}).get("orders"):
+            blockers.append("Broker smoke must be observation-only with a reconciled portfolio.")
     if session.get("session_kind") != PAPER_OPS_SMOKE_SESSION_KIND:
         blockers.append("Paper Ops Smoke requires session_kind=paper_ops_smoke.")
     if session.get("passed") is not True:
@@ -368,12 +372,19 @@ def evaluate_paper_ops_pass_session(
             f"Experiment status is {experiment.promotion_status.value}, not paper_ops."
         )
 
-    if session:
-        _validate_pass_session_summary(experiment, session_id, session, blockers)
-    if reports:
-        _validate_pass_reports(experiment, session_id, session or {}, reports, blockers)
-
     evidence_hashes = {}
+    observed_window = None
+    if session:
+        try:
+            observed_window = _campaign_window(
+                experiment, artifacts, session_id, session, reports, blockers, evidence_hashes,
+            )
+            _require_min(observed_window, "calendar_days", PAPER_OPS_MIN_CALENDAR_DAYS, blockers)
+            _require_min(observed_window, "market_sessions", PAPER_OPS_MIN_MARKET_SESSIONS, blockers)
+            if observed_window["trades"] < PAPER_OPS_MIN_TRADES:
+                blockers.append("paper ops pass reports do not prove at least 100 trades")
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, sqlite3.Error) as exc:
+            blockers.append(f"invalid observed paper campaign: {exc}")
     if session:
         evidence_hashes["session.json"] = _sha256_path(
             artifacts.paper_session_path(experiment.uuid, session_id)
@@ -404,6 +415,7 @@ def evaluate_paper_ops_pass_session(
         "required_reports": list(PAPER_OPS_REQUIRED_REPORTS),
         "evidence_artifact_hashes": evidence_hashes,
         "window": PAPER_OPS_PASS_WINDOW,
+        "observed_window": observed_window,
     }
 
 
@@ -434,17 +446,25 @@ def run_simulated_paper_drills(
         for name, result in drills.items()
         if not result.get("passed")
     ]
-    payload = _base_session_payload(
-        experiment,
-        session_id=session_id,
-        operator=operator,
-        broker="sim_broker",
-        session_type="simulated_drills",
-        caps=caps,
-        passed=not blockers,
-        blockers=blockers,
-        details={"drills": drills},
-    )
+    payload = {
+        "experiment_uuid": experiment.uuid,
+        "experiment_hash": experiment.experiment_hash,
+        "promotion_status": experiment.promotion_status.value,
+        "session_id": session_id,
+        "session_kind": PAPER_OPS_SMOKE_SESSION_KIND,
+        "session_type": "simulated_drills",
+        "operator": operator,
+        "broker": "sim_broker",
+        "caps": caps.to_dict(),
+        "lifecycle_gates": {
+            "status_is_paper_ops": experiment.promotion_status == PromotionStatus.PAPER_OPS,
+            "hash_verified": True,
+            "kill_switch_clear": True,
+        },
+        "passed": not blockers,
+        "blockers": blockers,
+        "details": {"drills": drills},
+    }
     path = artifacts.write_paper_session_json(experiment_uuid, session_id, payload)
     return PaperSessionResult(
         experiment_uuid=experiment_uuid,
@@ -604,40 +624,6 @@ def _drill_order(suffix: str) -> BrokerOrderRequest:
     )
 
 
-def _base_session_payload(
-    experiment: Experiment,
-    *,
-    session_id: str,
-    operator: str | None,
-    broker: str,
-    session_type: str,
-    caps: PaperCaps,
-    passed: bool,
-    blockers: list[str],
-    details: dict[str, Any],
-) -> dict[str, Any]:
-    return {
-        "experiment_uuid": experiment.uuid,
-        "experiment_hash": experiment.experiment_hash,
-        "promotion_status": experiment.promotion_status.value,
-        "session_id": session_id,
-        "session_kind": _session_kind_for_type(session_type),
-        "session_type": session_type,
-        "operator": operator,
-        "broker": broker,
-        "caps": caps.to_dict(),
-        "lifecycle_gates": {
-            "status_is_paper_ops": experiment.promotion_status == PromotionStatus.PAPER_OPS,
-            "hash_verified": True,
-            "kill_switch_clear": True,
-        },
-        "passed": passed,
-        "blockers": blockers,
-        "details": details,
-    }
-
-
-
 def _positions_to_dicts(positions: Any) -> list[dict[str, Any]]:
     return [
         {
@@ -672,11 +658,23 @@ def _paper_operator_blockers(
     return blockers
 
 
+def require_paper_prerequisites(
+    registry: ExperimentRegistry, experiment: Experiment, *, smoke: bool, identity: dict | None = None,
+) -> None:
+    blockers, _ = _paper_prerequisites(
+        registry, experiment, ArtifactManager(registry.root),
+        {"identity": identity} if identity else None, drills_only=smoke,
+    )
+    if blockers:
+        raise PaperSessionGateError("; ".join(blockers))
+
+
 def _paper_prerequisites(
     registry: ExperimentRegistry,
     experiment: Experiment,
     artifacts: ArtifactManager,
     pass_session: dict[str, Any] | None = None,
+    *, drills_only: bool = False,
 ) -> tuple[list[str], dict[str, str]]:
     """Validate retained prerequisites; legacy PASS flags carry no authority."""
     blockers: list[str] = []
@@ -689,6 +687,8 @@ def _paper_prerequisites(
         ("simulated_drills", "simulated drill"),
         ("alpaca_paper_smoke", "Alpaca paper smoke"),
     ):
+        if drills_only and session_type == "alpaca_paper_smoke":
+            break
         failures = []
         for session in sessions:
             if not isinstance(session, dict) or session.get("session_type") != session_type:
@@ -718,7 +718,7 @@ def _paper_prerequisites(
                     hashes[f"prerequisites/{session_id}/{PAPER_OPS_SMOKE_REPORT}"] = _sha256_path(report_path)
                 hashes[f"prerequisites/{session_id}/session.json"] = _sha256_path(path)
                 break
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, PaperSessionGateError) as exc:
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError, PaperSessionGateError) as exc:
                 failures.append(f"{session.get('session_id')}: {exc}")
         else:
             blockers.append(f"No passing {label} session.")
@@ -767,6 +767,7 @@ def _validate_broker_smoke_prerequisite(
     identity = session["identity"]
     if identity["broker_environment"] != "alpaca_paper":
         raise ValueError("simulation cannot satisfy broker smoke")
+    _verify_bound_observations(artifacts, experiment, session)
     if pass_session is not None:
         pass_identity = pass_session.get("identity")
         if not isinstance(pass_identity, dict) or any(
@@ -831,7 +832,7 @@ def _observed_reports(session: dict[str, Any]) -> dict[str, dict[str, Any]]:
     ratios = [s["actual_slippage_bps"] / s["expected_slippage_bps"] for s in samples]
     ratio = max(ratios) if ratios else None
     slippage_blockers = []
-    if not samples:
+    if orders and not samples:
         slippage_blockers.append("no attributable fill/reference-price samples")
     if ratio is not None and ratio >= PAPER_OPS_SLIPPAGE_BLOCKER_THRESHOLD:
         slippage_blockers.append("slippage blocker threshold exceeded")
@@ -868,12 +869,6 @@ def _observed_reports(session: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for report in reports.values():
         report["identity"] = evidence["identity"]
     return reports
-
-
-def _session_kind_for_type(session_type: str) -> str:
-    if session_type in {"simulated_drills", "alpaca_paper_smoke", "paper_run"}:
-        return PAPER_OPS_SMOKE_SESSION_KIND
-    return session_type
 
 
 def _read_required_session(
@@ -943,17 +938,6 @@ def _validate_pass_session_summary(
     if session.get("passed") is not True:
         blockers.append("paper ops pass session summary is not passing")
 
-    window = session.get("window")
-    if not isinstance(window, dict):
-        window = {}
-    _require_min(window, "calendar_days", PAPER_OPS_MIN_CALENDAR_DAYS, blockers)
-    _require_min(window, "market_sessions", PAPER_OPS_MIN_MARKET_SESSIONS, blockers)
-    trades = _number(window.get("trades"))
-    if trades is None:
-        blockers.append("paper ops pass window missing trades")
-    elif trades < PAPER_OPS_MIN_TRADES:
-        blockers.append("paper ops pass requires at least 100 observed trades")
-
 
 def _validate_pass_reports(
     experiment: Experiment,
@@ -978,8 +962,109 @@ def _validate_pass_reports(
             blockers.append(f"{report_name} differs from attributable observations")
         if expected[report_name].get("passed") is not True:
             blockers.append(f"{report_name} is not passing")
-    if expected["slippage_report.json"]["trade_count"] < PAPER_OPS_MIN_TRADES:
-        blockers.append("paper ops pass reports do not prove at least 100 trades")
+
+
+def _verify_bound_observations(
+    artifacts: ArtifactManager, experiment: Experiment, session: dict[str, Any],
+    *, campaign_end=None, members: set[str] | None = None,
+) -> tuple[str, str]:
+    session_id = session["session_id"]
+    claim = json.loads(artifacts.paper_ledger_claim_path(experiment.uuid, session_id).read_text())
+    if (claim["schema_version"] != 1 or claim["experiment_uuid"] != experiment.uuid
+            or claim["experiment_hash"] != experiment.experiment_hash or claim["session_id"] != session_id):
+        raise ValueError("paper ledger claim identity mismatch")
+    path = Path(claim["database_path"])
+    if path.resolve() != path:
+        raise ValueError("paper ledger path is not canonical")
+    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        evidence = session["observations"]
+        at = instant(evidence["observed_until"])
+        ledger = PaperLedger(conn, session["identity"], at)
+        conn.execute("BEGIN")
+        token = conn.execute("SELECT value FROM engine_state WHERE key='paper_ledger_instance_id'").fetchone()
+        if not token or not token[0] or token[0] != claim["ledger_instance_id"]:
+            raise ValueError("paper ledger instance identity mismatch")
+        policies = conn.execute(
+            "SELECT details_json FROM paper_attempt_events WHERE session_id=? AND event_type='WINDOW_POLICY'",
+            (session_id,),
+        ).fetchall()
+        if len(policies) != 1 or json.loads(policies[0][0])["previous_pass_session"] != session.get("previous_pass_session"):
+            raise ValueError("campaign link does not match ledger")
+        current = conn.execute("SELECT * FROM paper_sessions WHERE session_id=?", (session_id,)).fetchone()
+        if not current or dict(current) != session["identity"]:
+            raise ValueError("paper session ledger identity mismatch")
+        if ledger.snapshot(at) != evidence:
+            raise ValueError("campaign observations differ from ledger")
+        if members is not None:
+            observed = {row[0] for row in conn.execute(
+                "SELECT session_id FROM paper_attempts WHERE started_at BETWEEN ? AND ?",
+                (current["window_started_at"], campaign_end.isoformat()),
+            )}
+            if observed != members:
+                raise ValueError("campaign omits or substitutes an attempt")
+    return token[0], str(path)
+
+
+def _campaign_window(experiment, artifacts, session_id, session, reports, blockers, hashes):
+    """Count adjacent, separately authorized windows without merging their order budgets."""
+    _validate_pass_session_summary(experiment, session_id, session, blockers)
+    identity = session["identity"]
+    calendar = resolve_calendar(identity["calendar_id"], identity["calendar_version"])
+    end = instant(session["observations"]["observed_until"])
+    seen, cycles, sessions, orders, broker_orders = set(), set(), set(), set(), set()
+    trades = 0
+    next_start = None
+    ledger_id = None
+    while True:
+        if session_id in seen:
+            raise ValueError("repeated paper session")
+        seen.add(session_id)
+        _validate_pass_reports(experiment, session_id, session, reports, blockers)
+        current = session["identity"]
+        if any(current[key] != identity[key] for key in (
+            "config_hash", "code_version", "account_fingerprint", "calendar_id", "calendar_version",
+            "bar_frequency", "data_grace_seconds", "expected_slippage_bps",
+        )):
+            raise ValueError("paper campaign execution or account changed")
+        start = instant(current["window_started_at"])
+        evidence = session["observations"]
+        if next_start is not None and instant(evidence["observed_until"]) > next_start:
+            raise ValueError("overlapping paper windows")
+        next_start = start
+        key = _verify_bound_observations(artifacts, experiment, session, campaign_end=end, members=seen)
+        if ledger_id and key != ledger_id:
+            raise ValueError("paper campaign changed ledger")
+        ledger_id = key
+        for row in evidence["cycles"]:
+            if row["cycle_key"] in cycles:
+                raise ValueError("repeated campaign cycle")
+            cycles.add(row["cycle_key"])
+            sessions.add(row["market_session"])
+        for order in evidence["orders"]:
+            if order["client_order_id"] in orders or not order["broker_order_id"] or order["broker_order_id"] in broker_orders:
+                raise ValueError("duplicate or missing campaign order identity")
+            orders.add(order["client_order_id"])
+            broker_orders.add(order["broker_order_id"])
+        trades += session["window"]["trades"]
+        previous = session.get("previous_pass_session")
+        if previous is None:
+            break
+        session_id = previous
+        session = artifacts.read_paper_session_json(experiment.uuid, session_id)
+        _validate_pass_session_summary(experiment, session_id, session, blockers)
+        reports = _read_required_reports(artifacts, experiment, session_id, blockers)
+        path = artifacts.paper_session_path(experiment.uuid, session_id)
+        hashes[f"campaign/{session_id}/session.json"] = _sha256_path(path)
+        for name in reports:
+            hashes[f"campaign/{session_id}/{name}"] = _sha256_path(
+                artifacts.paper_session_report_path(experiment.uuid, session_id, name)
+            )
+    expected = calendar.expected_cycles(identity["bar_frequency"], start, end)
+    if cycles != {cycle.cycle_key for cycle in expected}:
+        raise ValueError("campaign has unexplained missed cycles")
+    return {"calendar_days": (end - start).total_seconds() / 86400,
+            "market_sessions": len(sessions), "trades": trades, "segments": len(seen)}
 
 
 def _require_min(

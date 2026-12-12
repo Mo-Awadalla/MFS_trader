@@ -1,0 +1,1 @@
+Obtain operator approval before changing broker authority, risk limits, validation thresholds, order semantics or the strategy roster. Treat private data and credentials as out of scope unless explicitly authorized.

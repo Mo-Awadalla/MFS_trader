@@ -108,6 +108,13 @@ def verify_paper_strategy_identity(
         disagreements.append("data universe")
     elif data[0].adjustment != snapshot.data_version.adjustment:
         disagreements.append("data adjustment")
+    if snapshot.config_version == "alpaca-iex-paper-v1":
+        from engine.paper_evidence import execution_version
+
+        if snapshot.paper_thresholds.get("execution_version") != execution_version():
+            disagreements.append("paper execution source")
+        if config.raw.get("paper_candidate", {}).get("account_equity") != snapshot.paper_thresholds["account_equity"]:
+            disagreements.append("paper account equity assumption")
     if str(config.raw.get("paper_data_source", "alpaca")) != snapshot.data_version.source:
         disagreements.append("data source")
     if disagreements:
@@ -181,7 +188,10 @@ def _prepare_etf_tsm(
         "universe": list(experiment.snapshot.universe.symbols),
         "parameters": experiment.snapshot.parameters,
     }
-    disagreements = [key for key, value in expected.items() if frozen.get(key) != value]
+    disagreements = [
+        key for key, value in expected.items()
+        if (frozen or experiment.snapshot.config_version != "alpaca-iex-paper-v1") and frozen.get(key) != value
+    ]
     if disagreements:
         raise ValueError(
             "ETF TSM frozen config disagrees with Experiment: " + ", ".join(disagreements)

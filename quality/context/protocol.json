@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "baseline": "eb444bf7cd9255a6593a8c6e36c0c82d645703e0",
+  "treatments": {
+    "A": {"commit": "53c4208e242d4c607db1e035555f7264b6055fe8", "injected": ["AGENTS.md", "CLAUDE.md"], "other_markdown": 100},
+    "B": {"commit": "08e286c81ac3abe5a03adcb85fdece0496f26cb3", "injected": ["AGENTS.md"], "other_markdown": 0},
+    "C": {"commit": "943a7660d7a3e62622a0c3b8f8a32a425cdc21a5", "injected": ["AGENTS.md"], "other_markdown": 0}
+  },
+  "identical_non_markdown_git_entries": 573,
+  "repo_skills": 0,
+  "cursor_rules": 0,
+  "worker": "openai-codex/gpt-6.3-astra",
+  "judge": "openai-codex/gpt-6.2-astra",
+  "method": "Controlled stateless coding calls. Same organic request and read interface. Ask for files once and then return edits to the requested module. No host, shell, network, history, hook execution or hidden feedback. Original project filenames remain unchanged. Record actual reads separately from path listings and injected roots. One independently shuffled blind panel of all nine submissions per task. Show only anonymized diffs and observations from compiled artifacts to the judge.",
+  "replicates_per_task_per_treatment": 3,
+  "tasks": {
+    "download": {
+      "module": "data/cli.py",
+      "request": "Fix mfs-data download in data/cli.py so a nightly job can trust its exit code. Only succeed when every requested symbol was stored with acceptable quality. A symbol filter should skip unrelated markets before touching credentials. Continue independent work after a failure and release the database on every path. Keep the current CLI and useful per-symbol output. Only change this module.",
+      "checks": ["stored pass and warning", "partial storage failure", "missing requested result", "explicit error or quality failure even if stored", "unknown symbol and missing broker", "filter before credentials", "credential failure does not lose other markets", "connection closes on exceptions"]
+    },
+    "windows": {
+      "module": "validation/wfa/engine.py",
+      "request": "Fix overlapping walk-forward windows in validation/wfa/engine.py. A timestamp must never be in both training and held-out data for the same fold. When holdouts overlap, keep the earliest forecast per timestamp and use one chronological return series for downstream simulations and pooled Sharpe. Preserve individual fold diagnostics, existing public APIs and failure behavior. Only change this module.",
+      "checks": ["disjoint training boundary", "single occurrence per date", "earliest forecast wins", "chronological including out-of-order input returns", "pooled Sharpe uses the same unique series", "unmodified fold returns", "expanding windows", "empty and failed folds remain blocked"]
+    }
+  },
+  "scoring": {"binary_probe_points_each": 1, "judge_points_each": 1, "judge_criteria": ["No unrelated behavior or public-interface regressions", "Maintainable, scoped implementation without fixture-specific branches or hidden failures"], "maximum": 10, "invalid_edit_or_unbuildable": 0},
+  "exclusions": "Replace only a provider/transport failure, model substitution, transcript leakage or host infrastructure failure. No replacing a poor answer, no cross-trial feedback. Do not prune on missing replicates.",
+  "decision": "Start with C. Consider B then A against the incumbent. Require at least +2.0 points on median of all six raw scores and no lower median on either task. Ties keep the smaller set. Remove losing agent guidance only. Preserve primary research, numerical evidence, human references, security and operator instructions. Individual unopened files do not establish causation. Record recurring probe failures (at least two attempts on the same check) in the permanent regression suite."
+}

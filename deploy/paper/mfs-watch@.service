@@ -1,0 +1,18 @@
+[Unit]
+Description=MFS independent paper watchdog %i
+After=mfs-paper@%i.service
+
+[Service]
+Type=exec
+User=mfs
+WorkingDirectory=/opt/mfs
+UMask=0077
+EnvironmentFile=/etc/mfs/alerts.env
+ExecStart=/opt/mfs/.venv/bin/mfs-engine --config /etc/mfs/paper.toml paper-watch --db /var/lib/mfs/run/paper_run.sqlite --session-id %i
+Restart=on-abnormal
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/mfs

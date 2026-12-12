@@ -8,7 +8,7 @@ from typing import Any
 
 
 class PromotionStatus(StrEnum):
-    """Experiment lifecycle stage (CONTEXT.md vocabulary)."""
+    """Persisted stage, independent of current evidence and trading authority."""
 
     RESEARCH = "research"
     VALIDATION_RUNNING = "validation_running"
@@ -115,13 +115,7 @@ class ExperimentNotFoundError(Exception):
 
 
 class IllegalPromotionTransitionError(Exception):
-    """Raised when a promotion-status transition violates the lifecycle matrix.
-
-    Carries the source and target status so callers can surface the exact
-    rule that was violated. Per CONTEXT.md: "Status says where the Experiment
-    is. Blockers say why it cannot advance. Events say what happened. Do not
-    mix them."
-    """
+    """A rejected transition leaves the persisted lifecycle stage unchanged."""
 
     def __init__(
         self,
@@ -147,13 +141,7 @@ def is_legal_promotion_transition(
     source: PromotionStatus,
     target: PromotionStatus,
 ) -> bool:
-    """Transition matrix for Experiment promotion_status (CONTEXT.md).
-
-    ``superseded`` is reachable from any non-terminal status (operator marks
-    a prior experiment as invalidated by a newer one). ``retired`` requires
-    operator confirmation and is terminal. ``suspended`` captures the prior
-    status into ``suspended_from_status`` so resume restores it.
-    """
+    """Check the stage pair only. The registry also checks evidence and resume history."""
     if source == target:
         return True  # idempotent transitions are tolerated
     allowed: dict[PromotionStatus, frozenset[PromotionStatus]] = {

@@ -148,63 +148,16 @@ Evidence:
 
 This failure archive is intentional. The gauntlet is the strategy-selection engine.
 
-## Architecture
+## Research and operations
 
-```text
-config/          TOML config and typed schema
-storage/         SQLite event/order state and Parquet market data helpers
-data/            Alpaca/Yahoo/CCXT-style download, validation, resampling
-strategies/      Pure signal/target-weight strategy templates
-research/        Vectorized research, sweeps, source-backed pipelines
-validation/      WFA, Monte Carlo, DSR, and parameter-stability gauntlet
-experiments/     Immutable Experiment registry, hashes, promotion status, artifacts
-portfolio/       Target-position and sizing logic
-risk/            Exposure, drawdown, sector/correlation, and kill-switch checks
-execution/       Broker adapters, simulated broker, OMS, order state machine
-engine/          Runtime loop, replay, shakedown, paper/live gate commands
-monitoring/      Operational report and alert plumbing
-tests/           Unit, integration, replay, and contract tests
-```
+Use [the validation engine](validation/gauntlet.py) for statistical criteria and
+[the registry](experiments/registry.py) for lifecycle transitions. Run
+`mfs-engine experiment-status --experiment-root ROOT --experiment-uuid UUID`
+to distinguish stored status from current qualification and runtime evidence.
 
-Core design docs:
-
-- System plan: `docs/PLAN.md`
-- Domain vocabulary and promotion rules: `CONTEXT.md`
-- Artifact manager ADR: `docs/adr/0001-artifact-manager-owns-canonical-experiment-artifacts.md`
-- Paper broker authority ADR: `docs/adr/0003-alpaca-paper-runs-are-one-shot-gated-broker-sessions.md`
-
-## Validation Gauntlet
-
-A frozen Experiment must pass all four checks before it can be considered for paper ops:
-
-1. Walk-forward analysis: OOS Sharpe/Sortino and fold stability.
-2. Monte Carlo: block-bootstrap path stress, P(loss), P(ruin), CAGR, drawdown distribution.
-3. Deflated Sharpe Ratio: adjusts for multiple trials / effective trial count.
-4. Parameter stability: rejects isolated parameter peaks.
-
-The implementation lives in `validation/gauntlet.py` with sub-engines under `validation/wfa`, `validation/mc`, `validation/dsr`, and `validation/stability`.
-
-## Operational safety spine
-
-The repo includes paper/live plumbing, but broker authority is intentionally gated:
-
-- deterministic client order IDs
-- 12-state order lifecycle plus separate reconciliation status
-- simulated broker failure modes
-- risk engine with exposure/drawdown/sector/correlation checks
-- Experiment-scoped kill switches
-- immutable paper-session evidence
-- manual confirmations for paper/live promotion
-- live mode gated by `config/live.toml` and explicit authorization flags
-
-Paper ops proves implementation behavior, not alpha. Live deployment still requires manual approval and capped capital.
-
-The release surface is research and simulation. Legacy `paper-trade-ma`,
-`paper-dry-run-ma`, and standalone `--alpaca-paper-smoke` broker routes are retired.
-Their underlying one-shot diagnostics are simulation-only; there is no substitute
-broker-smoke authority. Continuous paper safety repairs are verified offline, not
-a qualified campaign. Existing smoke, drill, window, activity, numerical and manual
-approval gates remain in force; future broker operation requires a separate review.
+[Run a paper campaign](docs/release/paper-operations.md) covers private evaluation,
+manual admission, observation-only smoke, bounded order windows and recovery.
+The template grants no trading authority. Simulated results do not qualify a broker.
 
 ## Quickstart
 
@@ -318,7 +271,7 @@ Local checks:
 
 ```bash
 python -m ruff check .
-python -m pytest tests/unit tests/contracts tests/integration/test_ma_shakedown.py
+python -m pytest tests
 ```
 
 GitHub Actions workflow: `.github/workflows/ci.yml`.
@@ -336,7 +289,6 @@ Live mode is intentionally gated by `config/live.toml`; it refuses to start unle
 
 ## Known limitations / next serious work
 
-- The current public repo should be renamed from the old `untitled_project` remote before resume use.
 - ETF TSM has a historical simulated runtime replay PASS, but continuous Alpaca paper ops has not yet been run for the historical candidate. Affected validation evidence requires corrected re-evaluation before relying on it for paper-ops progression.
 - The runtime replay uses a target-weight adapter and simulated broker; real paper broker authority remains a separate evidence gate.
 

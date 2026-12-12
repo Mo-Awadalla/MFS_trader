@@ -1,25 +1,4 @@
-"""Operator confirm commands — explicit promotion gates.
-
-Per CONTEXT.md advancement rules are *hybrid*: the system evaluates readiness,
-but the operator must explicitly confirm each lifecycle transition into live
-stages and out of suspended/retired states. These helpers enforce:
-
-- **No "run latest".** Every command requires an explicit experiment UUID
-  AND the recorded ``experiment_hash`` so an operator cannot accidentally
-  promote an experiment they did not intend. A mismatch raises
-  ``ExperimentHashMismatchError``.
-- **Lifecycle matrix.** Transitions are routed through ``ExperimentRegistry``;
-  the matrix from CONTEXT.md is enforced.
-- **Audit trail.** Kill switches, if active, are cleared on resume only after
-  the lifecycle transition succeeds; the operator's identity is recorded.
-
-The three commands are:
-
-- ``confirm_paper_ops_pass``  — ``paper_ops → live_dry_run``
-- ``confirm_resume``           — ``suspended → suspended_from_status`` and
-                                 clears the active kill switch.
-- ``confirm_retire``           — any non-terminal stage → ``retired``
-"""
+"""Require operators to identify one frozen experiment rather than promote the latest run."""
 
 from __future__ import annotations
 
@@ -109,11 +88,7 @@ def confirm_paper_ops_pass(
     paper_session_id: str,
     operator: str | None = None,
 ) -> ConfirmationResult:
-    """Operator confirmation: ``paper_ops → live_dry_run``.
-
-    Per CONTEXT.md the system may *recommend* graduation from paper ops; only
-    the operator promotes. This command is the gate.
-    """
+    """Confirm one immutable paper campaign before a live dry run."""
     experiment = verify_experiment_hash(registry, uuid, expected_hash)
     if experiment.promotion_status != PromotionStatus.PAPER_OPS:
         raise ConfirmedExperimentError(
@@ -154,14 +129,7 @@ def confirm_resume(
     *,
     operator: str | None = None,
 ) -> ConfirmationResult:
-    """Operator confirmation: resume from ``SUSPENDED`` to
-    ``suspended_from_status`` and clear the active kill switch.
-
-    Per CONTEXT.md resume never auto-restores trading authority; this command
-    is the explicit operator confirmation. After this, advancement to live
-    stages still requires the deployment checklist + the same operator
-    confirmation discipline.
-    """
+    """Clear the switch only after the registry accepts the resume transition."""
     experiment = verify_experiment_hash(registry, uuid, expected_hash)
     if experiment.promotion_status != PromotionStatus.SUSPENDED:
         raise ConfirmedExperimentError(

@@ -9,63 +9,77 @@ Usage (``--config`` takes a file path or ``builtin:<name>`` for a bundled templa
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import structlog
 
 from config.loader import ConfigError, get_broker_creds, load_config
 from config.optional_deps import MissingExtraError
+from config.schema import Config, DataConfig
 from data.pipeline import build_downloader, download_and_store, load_bars
+from data.validate import QualityResult
 from storage.parquet_io import parquet_path
 
 log = structlog.get_logger(__name__)
 
 
-def cmd_download(args: argparse.Namespace) -> int:
-    cfg = load_config(args.config)
+def _download_market(cfg: Config, market: DataConfig, conn: sqlite3.Connection | None) -> bool:
+    broker = next((b for b in cfg.brokers if b.asset_class == market.asset_class), None)
+    if broker is None:
+        log.error("no_broker_for_asset_class", asset_class=market.asset_class)
+        return False
+    try:
+        key, secret = get_broker_creds(broker)
+        downloader = build_downloader(market, key, secret, is_paper=broker.is_paper)
+    except (ConfigError, MissingExtraError, ValueError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return False
 
-    db_path = Path("storage/mfs.sqlite")
+    success = True
+    for symbol in market.symbols:
+        try:
+            summary = download_and_store(
+                replace(market, symbols=[symbol]), downloader, environment=cfg.mode.value, conn=conn,
+            )
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            log.error("storage_failed", symbol=symbol, reason=type(exc).__name__)
+            success = False
+            continue
+        result = summary["symbols"].get(symbol, {})
+        status = result.get("status", "missing")
+        stored = result.get("stored") is True
+        print(f"  {symbol:10s}  {status:6s}  bars={result.get('bars', 0):>8}  stored={stored}")
+        # An interrupted incremental refresh can leave an older checkpoint on disk.
+        if not stored or status not in (QualityResult.PASS, QualityResult.WARN):
+            success = False
+    return success
+
+
+def cmd_download(args: argparse.Namespace) -> int:
     from storage.schema import init_db
 
-    conn = init_db(db_path) if args.db else None
-
-    for data_cfg in cfg.data:
-        # Find matching broker for this asset class
-        broker = next(
-            (b for b in cfg.brokers if b.asset_class == data_cfg.asset_class), None
-        )
-        if broker is None:
-            log.error("no_broker_for_asset_class", asset_class=data_cfg.asset_class)
-            continue
-
-        try:
-            api_key, api_secret = get_broker_creds(broker)
-        except Exception as e:
-            log.error("missing_credentials", broker=broker.name, error=str(e))
-            continue
-
-        downloader = build_downloader(data_cfg, api_key, api_secret, is_paper=broker.is_paper)
-
-        symbols = data_cfg.symbols
-        if args.symbol:
-            symbols = [s for s in symbols if s == args.symbol]
-            if not symbols:
-                log.error("symbol_not_in_config", symbol=args.symbol)
-                continue
-
-        # Temporarily filter symbols
-        from dataclasses import replace
-
-        filtered_cfg = replace(data_cfg, symbols=symbols)
-        summary = download_and_store(filtered_cfg, downloader, environment=cfg.mode.value, conn=conn)
-
-        for sym, result in summary["symbols"].items():
-            print(f"  {sym:10s}  {result['status']:6s}  bars={result.get('bars', 0):>8}  stored={result.get('stored', False)}")
-
-    if conn:
-        conn.close()
-    return 0
+    cfg = load_config(args.config)
+    matched = False
+    success = True
+    conn = init_db(Path("storage/mfs.sqlite")) if args.db else None
+    try:
+        for market in cfg.data:
+            if args.symbol is not None:
+                if args.symbol not in market.symbols:
+                    continue
+                market = replace(market, symbols=[args.symbol])
+            matched = True
+            if not _download_market(cfg, market, conn):
+                success = False
+    finally:
+        if conn is not None:
+            conn.close()
+    if not matched:
+        log.error("symbol_not_in_config", symbol=args.symbol)
+    return 0 if matched and success else 1
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -100,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="TOML config file path, or builtin:<name> for a bundled template",
     )
-    parser.add_argument("--db", action="store_true", default=True, help="Log to SQLite")
+    parser.add_argument("--db", action=argparse.BooleanOptionalAction, default=True, help="Log to SQLite")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_download = sub.add_parser("download", help="Download and store OHLCV data")

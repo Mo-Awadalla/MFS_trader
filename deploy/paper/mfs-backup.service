@@ -1,0 +1,14 @@
+[Unit]
+Description=Create an integrity-checked MFS paper ledger backup
+
+[Service]
+Type=oneshot
+User=mfs
+WorkingDirectory=/opt/mfs
+StateDirectory=mfs
+UMask=0077
+ExecStart=/opt/mfs/.venv/bin/mfs-engine paper-backup --db /var/lib/mfs/run/paper_run.sqlite --destination /var/lib/mfs/backups/${INVOCATION_ID}.sqlite
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

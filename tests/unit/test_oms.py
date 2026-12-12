@@ -47,7 +47,7 @@ def _test_guard(intent, quote, open_orders):
     open_orders.validate()
 
 
-def _make_intent(client_order_id=None, strategy="ma", symbol="AAPL", qty=10):
+def _make_intent(*, strategy="ma", symbol="AAPL", qty=10):
     return OrderIntent(
         strategy=strategy,
         symbol=symbol,

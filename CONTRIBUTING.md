@@ -4,8 +4,7 @@ This project is a source-visible research workbench. Contributions should keep e
 
 - Do not commit credentials, broker data, vendor-derived archives, or retained API responses without documented redistribution rights.
 - Treat strategy-rule changes as new frozen Experiments; do not edit evidence under `experiments/<uuid>/`.
-- Use `requirements-dev-py311.txt` on Python 3.11 and `requirements-dev.txt` on Python 3.12. Keep existing compatible pins when regenerating locks; do not introduce unrelated upgrades.
-- Run `python -m ruff check .` and `RUN_LIVE_BROKER_TESTS=0 MFS_TEST_LOAD_DOTENV=0 python -m pytest tests/unit tests/contracts tests/integration/test_ma_shakedown.py` before proposing a change. The pytest session blocks external Python socket access by default; never supply broker credentials to offline tests.
+- Follow the [CI matrix](.github/workflows/ci.yml) for dependency locks and offline checks. Do not introduce unrelated upgrades.
 - Do not add live-trading behavior or modify promotion, order-state, reconciliation, or risk-limit rules without explicit maintainer approval.
 
 Open an issue before proposing a material strategy, execution, or data-governance change.

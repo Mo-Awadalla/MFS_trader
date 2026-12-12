@@ -121,12 +121,11 @@ class AlertManager:
         )
 
         if self._telegram_token and self._telegram_chat_id:
-            self._send_telegram(event_type, message, severity, symbol)
+            return self._send_telegram(event_type, message, severity, symbol)
 
         return True
 
-    def _send_telegram(self, event_type: str, message: str, severity: str, symbol: str | None) -> None:
-        """Send alert via Telegram bot (best-effort, no crash on failure)."""
+    def _send_telegram(self, event_type: str, message: str, severity: str, symbol: str | None) -> bool:
         try:
             import requests
 
@@ -136,10 +135,15 @@ class AlertManager:
             text += f"\n{message}"
 
             url = f"https://api.telegram.org/bot{self._telegram_token}/sendMessage"
-            requests.post(
+            response = requests.post(
                 url,
                 json={"chat_id": self._telegram_chat_id, "text": text},
-                timeout=10,
+                timeout=10, allow_redirects=False,
             )
-        except Exception as e:
-            log.error("telegram_send_failed", error=str(e))
+            if response.status_code == 200 and response.json().get("ok") is True:
+                return True
+        except (requests.RequestException, ValueError, AttributeError):
+            # Transport errors can include the credential-bearing URL.
+            pass
+        log.error("telegram_send_failed", event_type=event_type)
+        return False

@@ -133,6 +133,26 @@ class PaperLedger:
             (self.session_id, attempt_id or self.attempt_id, kind, now.isoformat(), json.dumps(details, allow_nan=False)),
         )
 
+    def bind_window(self, policy: dict, now: datetime) -> None:
+        """The execution contract is shared across sessions. Stop conditions are not."""
+        row = self.conn.execute(
+            "SELECT details_json FROM paper_attempt_events WHERE session_id=? AND event_type='WINDOW_POLICY'",
+            (self.session_id,),
+        ).fetchone()
+        if row is None:
+            with self.conn:
+                self.event("WINDOW_POLICY", now, policy)
+        elif json.loads(row[0]) != policy:
+            raise ValueError("paper session window policy changed on restart")
+
+    def heartbeat(self, now: datetime) -> None:
+        self.assert_active_attempt()
+        with self.conn:
+            self.conn.execute(
+                "UPDATE paper_attempts SET last_heartbeat_at=? WHERE attempt_id=?",
+                (now.isoformat(), self.attempt_id),
+            )
+
     def bind_account(self, account_id: str) -> None:
         if not account_id or account_id == "unknown":
             raise ValueError("paper account identity unavailable")
@@ -253,7 +273,7 @@ class PaperLedger:
                 self.event("ORDER_RECONCILED", now, {"client_order_id": link["client_order_id"], "status": "MATCHED"})
 
     def record_kill_switch_block(self, reason: str, now: datetime) -> None:
-        """Called only by the active kill-switch execution guard, never from notes."""
+        self.assert_active_attempt()
         details = json.dumps({"binding_digest": self.identity["binding_digest"],
                               "reason": reason, "submitted": False, "source": "paper_run.kill_switch_guard"})
         drill_id = f"kill-switch-{self.attempt_id}"
@@ -420,7 +440,9 @@ def derive_observations(evidence: dict[str, Any], expected_slippage_bps: float) 
     for rows in drill_groups.values():
         activated = next((r for r in rows if r["event_type"] == "KILL_SWITCH_ACTIVATED"), None)
         blocked = next((r for r in rows if r["event_type"] == "NEW_ORDER_BLOCKED" and json.loads(r["details_json"]).get("submitted") is False), None)
-        if activated and blocked and instant(activated["occurred_at"]) <= instant(blocked["occurred_at"]):
+        if (activated and blocked and len(rows) == 2
+                and activated["drill_id"] in {f"kill-switch-{key}" for key in attempt_ids}
+                and instant(activated["occurred_at"]) <= instant(blocked["occurred_at"])):
             drill_proved = True
     count = len(expected)
     return {"window": {"calendar_days": (end-start).total_seconds()/86400,

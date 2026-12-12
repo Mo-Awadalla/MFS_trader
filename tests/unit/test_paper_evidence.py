@@ -8,7 +8,13 @@ from datetime import UTC, date, datetime, timedelta
 import pandas as pd
 import pytest
 
-from engine.paper_calendar import XNYS_PAPER_CALENDAR, CalendarCoverageError
+from engine.paper_binding import open_bound_paper_db
+from engine.paper_calendar import (
+    BROKER_CALENDAR,
+    XNYS_PAPER_CALENDAR,
+    CalendarCoverageError,
+    resolve_calendar,
+)
 from engine.paper_evidence import PaperLedger, derive_observations, digest
 from engine.paper_guard import PaperRunnerOwnership
 from engine.paper_session import (
@@ -40,7 +46,13 @@ def qualified_session(registry, exp, db_path, session_id="pass-session", environ
                       order_count=100, session_kind="paper_ops_pass",
                       account_id="fake-paper-account-never-exported"):
     """Synthetic temporary events only: never real broker-paper qualification."""
-    conn = init_db(db_path)
+    artifacts = ArtifactManager(registry.root)
+    ownership = PaperRunnerOwnership(db_path, artifacts.paper_session_path(exp.uuid, session_id))
+    ownership.acquire()
+    conn = open_bound_paper_db(
+        db_path, artifacts, experiment_uuid=exp.uuid, experiment_hash=exp.experiment_hash,
+        session_id=session_id, ownership=ownership,
+    )
     identity = {
         "experiment_uuid": exp.uuid, "experiment_hash": exp.experiment_hash,
         "session_id": session_id, "session_kind": session_kind,
@@ -50,9 +62,8 @@ def qualified_session(registry, exp, db_path, session_id="pass-session", environ
         "data_grace_seconds": 64800.0, "expected_slippage_bps": 5.0,
     }
     ledger = PaperLedger(conn, identity, START)
-    ownership = PaperRunnerOwnership(db_path)
-    ownership.acquire()
     ledger.start_attempt(START, ownership)
+    ledger.bind_window({"previous_pass_session": None}, START)
     ledger.bind_account(account_id)
     cycles = XNYS_PAPER_CALENDAR.expected_cycles("1d", START, END)
     for cycle in cycles:
@@ -304,9 +315,28 @@ def test_calendar_holidays_weekends_early_close_and_dst():
     assert before.open_utc.hour == 14 and after.open_utc.hour == 13
     sessions = cal.expected_cycles("1d", before.open_utc, after.close_utc)
     assert [c.market_session for c in sessions] == ["2024-03-08", "2024-03-11"]
+    assert cal.is_session(date(2027, 1, 4))
+    assert not cal.is_session(date(2027, 6, 18))
+    assert cal.session(date(2027, 11, 26)).close_utc.hour == 18
+    assert cal.is_session(date(2027, 12, 31))
+    assert cal.session(date(2028, 7, 3)).close_utc.hour == 17
+    assert not cal.is_session(date(2028, 4, 14))
     with pytest.raises(CalendarCoverageError):
-        cal.is_session(date(2027, 1, 4))
+        resolve_calendar("XNYS-mfs", "2026.1").is_session(date(2027, 1, 4))
+    with pytest.raises(CalendarCoverageError):
+        cal.is_session(date(2029, 1, 2))
     assert cal.cycle_for_bar("1d", pd.Timestamp("2024-07-04", tz="UTC")) is None
+
+
+@pytest.mark.parametrize(("frequency", "label"), [
+    ("1d", "2026-12-31"), ("15min", "2026-12-31T20:45:00"),
+])
+def test_completed_close_waits_for_next_open(frequency, label):
+    opening = datetime(2027, 1, 4, 14, 30, tzinfo=UTC)
+    expected = BROKER_CALENDAR.expected_cycles(frequency, opening - timedelta(days=3), opening)
+    assert len(expected) == 1
+    assert expected[0].expected_at == opening
+    assert BROKER_CALENDAR.cycle_for_bar(frequency, pd.Timestamp(label, tz="UTC")) == expected[0]
 
 
 def test_absent_expected_session_reduces_completion(campaign):

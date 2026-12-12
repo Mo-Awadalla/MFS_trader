@@ -1,12 +1,4 @@
-"""Tests for Experiment-scoped kill switches.
-
-Per CONTEXT.md the keys are:
-- SOFT blocks new orders; ``promotion_status`` is unchanged.
-- HARD/CATASTROPHIC also transitions the Experiment to ``SUSPENDED``.
-- Two Experiments sharing the same Strategy template are independent.
-- Clearing the kill switch does NOT auto-resume — operator must run
-  ``resume_experiment`` separately after the postmortem.
-"""
+"""Experiment-scoped kill switches."""
 
 from __future__ import annotations
 

@@ -103,7 +103,10 @@ def _runtime_observation(
             reason="Paper-session evidence must be a list of JSON objects",
         )
 
-    candidates = [session for session in sessions if session.get("session_type") == "paper_run"]
+    candidates = [
+        session for session in sessions
+        if session.get("session_type") in {"paper_run", "alpaca_paper_smoke"}
+    ]
     if not candidates:
         return RuntimeObservation(RuntimeObservationStatus.UNOBSERVED)
 

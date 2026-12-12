@@ -8,7 +8,6 @@ import json
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 
@@ -16,6 +15,8 @@ from config.loader import ConfigError, get_broker_creds, load_config
 from config.optional_deps import MissingExtraError
 from engine.etf_tsm_replay import run_etf_tsm_engine_replay
 from engine.ma_replay import run_ma_real_data_replay
+from engine.paper_commands import register_paper_commands
+from engine.paper_feed import PaperFeed
 from engine.paper_run import PaperRunConfig, PaperRunLoop
 from engine.paper_session import (
     PaperSessionGateError,
@@ -30,6 +31,9 @@ from engine.paper_trade import halt_paper_trading
 from engine.shakedown import run_ma_shakedown
 from execution.alpaca.adapter import AlpacaAdapter
 from execution.sim_broker.broker import SimBroker
+from experiments.models import ExperimentNotFoundError
+from experiments.operator_confirmations import ExperimentHashMismatchError
+from monitoring.paper import register_paper_operations
 from monitoring.reports import (
     build_operational_report,
     format_operational_report,
@@ -69,8 +73,6 @@ def cmd_report(args: argparse.Namespace) -> int:
         print(f"Wrote {args.format} operational report: {args.output}")
     else:
         if args.format == "json":
-            import json
-
             print(json.dumps(report.to_dict(), indent=2, default=str))
         else:
             print(format_operational_report(report))
@@ -190,7 +192,6 @@ def _open_registry(args: argparse.Namespace):
 def cmd_experiment_status(args: argparse.Namespace) -> int:
     """Print a read-only Experiment lifecycle and evidence assessment."""
     from experiments.lifecycle import RuntimeObservationStatus
-    from experiments.models import ExperimentNotFoundError
 
     root = Path(args.experiment_root)
     if not root.is_dir() or not (root / "index.sqlite").is_file():
@@ -246,7 +247,6 @@ def cmd_experiment_status(args: argparse.Namespace) -> int:
 
 def cmd_confirm_paper_ops_pass(args: argparse.Namespace) -> int:
     """Operator confirmation: paper_ops -> live_dry_run."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_paper_ops_pass,
@@ -280,7 +280,6 @@ def cmd_confirm_paper_ops_pass(args: argparse.Namespace) -> int:
 
 def cmd_confirm_resume(args: argparse.Namespace) -> int:
     """Operator confirmation: suspended -> suspended_from_status (+ clear kill switch)."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_resume,
@@ -311,7 +310,6 @@ def cmd_confirm_resume(args: argparse.Namespace) -> int:
 
 def cmd_confirm_retire(args: argparse.Namespace) -> int:
     """Operator confirmation: any non-terminal stage -> retired."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_retire,
@@ -388,7 +386,9 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             registry.close()
 
         broker_factory = None
+        feed = None
         if args.broker == "alpaca_paper":
+            from data.alpaca_downloader import AlpacaDownloader
             from engine.paper_strategy import verify_broker_paper_execution_mode
 
             verify_broker_paper_execution_mode(cfg, experiment)
@@ -396,9 +396,22 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             if not args.confirm_paper_broker:
                 raise PaperSessionGateError("--confirm-paper-broker is required before broker activity")
 
+            if cfg.live_deployment.authorized:
+                raise PaperSessionGateError("paper sessions cannot use live authorization")
+            if cfg.live_deployment.paper_order_type != "market" and args.session_kind == "paper_ops_pass":
+                raise PaperSessionGateError("broker paper pass requires explicit market order configuration")
+            if not args.max_cycles and not args.window_calendar_days and not args.window_market_sessions:
+                raise PaperSessionGateError("declare a finite paper window or a cycle count")
+            if cfg.raw.get("paper_data_source", "alpaca") != "alpaca":
+                raise PaperSessionGateError("Broker refresh requires a frozen Alpaca data source")
+            if experiment.snapshot.data_version.adjustment != "split_dividend":
+                raise PaperSessionGateError("Alpaca paper feed requires split_dividend adjustment")
+            feed = PaperFeed(cfg, experiment.snapshot.universe.symbols, args.frequency)
+
             def broker_factory():
                 nonlocal broker
                 api_key, api_secret = get_broker_creds(broker_cfg)
+                feed.downloader = AlpacaDownloader(api_key, api_secret)
                 broker = AlpacaAdapter(
                     api_key=api_key,
                     api_secret=api_secret,
@@ -417,37 +430,16 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
                 experiment,
                 frequency=args.frequency,
                 load_symbol=load_bars,
-                ma_symbol=args.symbol,
-                ma_params={
-                    "fast_ma_window": args.fast_window,
-                    "slow_ma_window": args.slow_window,
-                    "trend_filter_active": not args.no_trend_filter,
-                },
+                ma_symbol=args.symbol or experiment.snapshot.universe.symbols[0],
+                ma_params={k: v for k, v in {
+                    "fast_ma_window": args.fast_window, "slow_ma_window": args.slow_window,
+                    "trend_filter_active": False if args.no_trend_filter else None,
+                }.items() if v is not None},
             )
 
         # Preparation uses local bars only; no credential-bearing data refresh
         # may precede the loop's durable attempt and complete recovery checks.
         prepared = prepare()
-        bars_provider = None
-        if cfg.strategy_name == "etf_time_series_momentum" and args.broker == "alpaca_paper":
-            from data.pipeline import build_downloader, download_and_store
-
-            if cfg.raw.get("paper_data_source") != "alpaca":
-                raise PaperSessionGateError("Broker refresh cannot substitute Alpaca for the frozen data source")
-            data_cfg = cfg.data[0]
-
-            def bars_provider():
-                api_key, api_secret = get_broker_creds(broker_cfg)
-                downloader = build_downloader(data_cfg, api_key, api_secret, is_paper=True)
-                summary = download_and_store(data_cfg, downloader, environment="paper")
-                failed = [
-                    symbol for symbol, item in summary["symbols"].items()
-                    if item.get("status") == "error" or not item.get("stored", False)
-                ]
-                if failed:
-                    raise ConfigError(f"ETF panel refresh failed for: {', '.join(failed)}")
-                return prepare().bars
-
         bars = prepared.bars
         if hasattr(broker, "set_price"):
             if isinstance(bars.columns, pd.MultiIndex):
@@ -455,7 +447,7 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
                 for symbol, price in closes.items():
                     broker.set_price(str(symbol), float(price))
             elif not bars.empty and "close" in bars:
-                broker.set_price(args.symbol, float(bars["close"].iloc[-1]))
+                broker.set_price(prepared.symbols[0], float(bars["close"].iloc[-1]))
 
         run_config = PaperRunConfig(
             experiment_uuid=args.experiment_uuid,
@@ -465,16 +457,10 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             symbols=prepared.symbols,
             session_id=args.session_id,
             session_kind=args.session_kind,
+            previous_pass_session=args.previous_pass_session,
             bar_frequency=args.frequency,
             window_calendar_days=args.window_calendar_days,
             window_market_sessions=args.window_market_sessions,
-            window_trades=args.window_trades,
-            window_unplanned_interruptions=args.window_unplanned_interruptions,
-            insufficient_activity_override_approved=(
-                args.insufficient_activity_override_approved
-            ),
-            slippage_samples=tuple(_load_json_list_arg(args.slippage_samples_json)),
-            kill_switch_drill=_load_json_object_arg(args.kill_switch_drill_json),
             sleep_between_bars_seconds=args.sleep,
             max_cycles=args.max_cycles,
         )
@@ -486,7 +472,7 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             strategy_name=prepared.strategy_name,
             run_config=run_config,
             strategy_params=prepared.strategy_params,
-            bars_provider=bars_provider,
+            feed=feed,
             broker_factory=broker_factory,
         )
 
@@ -506,7 +492,8 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             print(f"    - {err}")
         return 1 if result.halted or result.errors else 0
 
-    except (ConfigError, FileNotFoundError, ValueError, PaperSessionGateError) as exc:
+    except (ConfigError, FileNotFoundError, ValueError, PaperSessionGateError,
+            ExperimentHashMismatchError, ExperimentNotFoundError) as exc:
         print(f"Paper run error: {exc}", file=sys.stderr)
         return 1
     finally:
@@ -543,26 +530,6 @@ def _apply_paper_caps_overrides(cfg, args):
     )
 
 
-def _load_json_list_arg(value: str | None) -> list[dict[str, Any]]:
-    if not value:
-        return []
-    payload = json.loads(Path(value).read_text(encoding="utf-8") if Path(value).exists() else value)
-    if not isinstance(payload, list):
-        raise ValueError("expected JSON list")
-    if not all(isinstance(item, dict) for item in payload):
-        raise ValueError("expected JSON list of objects")
-    return payload
-
-
-def _load_json_object_arg(value: str | None) -> dict[str, Any]:
-    if not value:
-        return {}
-    payload = json.loads(Path(value).read_text(encoding="utf-8") if Path(value).exists() else value)
-    if not isinstance(payload, dict):
-        raise ValueError("expected JSON object")
-    return payload
-
-
 def cmd_paper_operator_report(args: argparse.Namespace) -> int:
     registry = _open_registry(args)
     try:
@@ -595,6 +562,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="TOML config file path, or builtin:<name> for a bundled template",
     )
     sub = parser.add_subparsers(dest="command")
+    register_paper_commands(sub)
+    register_paper_operations(sub)
 
     p_preflight = sub.add_parser("preflight", help="Validate config without placing orders")
     p_preflight.set_defaults(func=cmd_preflight)
@@ -787,9 +756,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Operator-supplied experiment_hash (defends against 'run latest')",
     )
     p_paper_run.add_argument("--operator", help="Operator identity")
-    p_paper_run.add_argument("--symbol", default="AAPL", help="Symbol to trade")
+    p_paper_run.add_argument("--symbol", help="Check the frozen MA symbol")
     p_paper_run.add_argument("--frequency", default="1d", help="Bar frequency")
     p_paper_run.add_argument("--session-id", required=True, help="Unique paper session evidence id")
+    p_paper_run.add_argument("--previous-pass-session", help="Continue a completed pass segment on this ledger")
     p_paper_run.add_argument(
         "--session-kind",
         choices=["paper_ops_smoke", "paper_ops_pass"],
@@ -828,8 +798,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Tiny paper open exposure cap override; must be <= 100 for Alpaca/drills",
     )
     p_paper_run.add_argument("--out-dir", default="runs/ma_paper_run", help="Artifact directory")
-    p_paper_run.add_argument("--fast-window", type=int, default=20)
-    p_paper_run.add_argument("--slow-window", type=int, default=100)
+    p_paper_run.add_argument("--fast-window", type=int)
+    p_paper_run.add_argument("--slow-window", type=int)
     p_paper_run.add_argument("--no-trend-filter", action="store_true")
     p_paper_run.add_argument(
         "--window-calendar-days",
@@ -842,34 +812,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Predeclared market-session count for paper_ops_pass evidence",
     )
     p_paper_run.add_argument(
-        "--window-trades",
-        type=int,
-        help="Predeclared trade count for paper_ops_pass evidence",
-    )
-    p_paper_run.add_argument(
-        "--window-unplanned-interruptions",
-        type=int,
-        default=0,
-        help="Unplanned interruption count for paper ops smoke/pass evidence",
-    )
-    p_paper_run.add_argument(
-        "--insufficient-activity-override-approved",
-        action="store_true",
-        help="Record explicit operator-approved insufficient-activity override",
-    )
-    p_paper_run.add_argument(
-        "--slippage-samples-json",
-        help="JSON list or file path of slippage samples for paper_ops_pass",
-    )
-    p_paper_run.add_argument(
-        "--kill-switch-drill-json",
-        help="JSON object or file path with kill-switch drill evidence",
-    )
-    p_paper_run.add_argument(
         "--sleep", type=float, default=60.0, help="Seconds to sleep between bar cycles"
     )
     p_paper_run.add_argument(
-        "--max-cycles", type=int, default=None, help="Max bar cycles before graceful stop"
+        "--max-cycles", type=int, default=None, help="Cycle limit instead of calendar or market-session targets"
     )
     p_paper_run.set_defaults(func=cmd_paper_run)
 

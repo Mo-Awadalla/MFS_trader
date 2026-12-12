@@ -150,8 +150,4 @@ class TestReconcileTimeout:
 class TestReconciliationStatus:
     def test_reconciliation_is_separate_field(self):
         """ReconciliationStatus is a separate enum, not an OrderState."""
-        assert ReconciliationStatus.NOT_CHECKED not in OrderState
-        assert ReconciliationStatus.MATCHED not in OrderState
-        assert ReconciliationStatus.MISMATCHED not in OrderState
-        assert ReconciliationStatus.REPAIRED not in OrderState
-        assert ReconciliationStatus.UNRESOLVED not in OrderState
+        assert {s.value for s in ReconciliationStatus}.isdisjoint(s.value for s in OrderState)
