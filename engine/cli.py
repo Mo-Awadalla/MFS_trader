@@ -815,7 +815,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--sleep", type=float, default=60.0, help="Seconds to sleep between bar cycles"
     )
     p_paper_run.add_argument(
-        "--max-cycles", type=int, default=None, help="Max bar cycles before graceful stop"
+        "--max-cycles", type=int, default=None, help="Cycle limit instead of calendar or market-session targets"
     )
     p_paper_run.set_defaults(func=cmd_paper_run)
 

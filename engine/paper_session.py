@@ -718,7 +718,7 @@ def _paper_prerequisites(
                     hashes[f"prerequisites/{session_id}/{PAPER_OPS_SMOKE_REPORT}"] = _sha256_path(report_path)
                 hashes[f"prerequisites/{session_id}/session.json"] = _sha256_path(path)
                 break
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, PaperSessionGateError) as exc:
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError, AttributeError, PaperSessionGateError) as exc:
                 failures.append(f"{session.get('session_id')}: {exc}")
         else:
             blockers.append(f"No passing {label} session.")
@@ -767,6 +767,7 @@ def _validate_broker_smoke_prerequisite(
     identity = session["identity"]
     if identity["broker_environment"] != "alpaca_paper":
         raise ValueError("simulation cannot satisfy broker smoke")
+    _verify_bound_observations(artifacts, experiment, session)
     if pass_session is not None:
         pass_identity = pass_session.get("identity")
         if not isinstance(pass_identity, dict) or any(
@@ -963,6 +964,48 @@ def _validate_pass_reports(
             blockers.append(f"{report_name} is not passing")
 
 
+def _verify_bound_observations(
+    artifacts: ArtifactManager, experiment: Experiment, session: dict[str, Any],
+    *, campaign_end=None, members: set[str] | None = None,
+) -> tuple[str, str]:
+    session_id = session["session_id"]
+    claim = json.loads(artifacts.paper_ledger_claim_path(experiment.uuid, session_id).read_text())
+    if (claim["schema_version"] != 1 or claim["experiment_uuid"] != experiment.uuid
+            or claim["experiment_hash"] != experiment.experiment_hash or claim["session_id"] != session_id):
+        raise ValueError("paper ledger claim identity mismatch")
+    path = Path(claim["database_path"])
+    if path.resolve() != path:
+        raise ValueError("paper ledger path is not canonical")
+    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.row_factory = sqlite3.Row
+        evidence = session["observations"]
+        at = instant(evidence["observed_until"])
+        ledger = PaperLedger(conn, session["identity"], at)
+        conn.execute("BEGIN")
+        token = conn.execute("SELECT value FROM engine_state WHERE key='paper_ledger_instance_id'").fetchone()
+        if not token or not token[0] or token[0] != claim["ledger_instance_id"]:
+            raise ValueError("paper ledger instance identity mismatch")
+        policies = conn.execute(
+            "SELECT details_json FROM paper_attempt_events WHERE session_id=? AND event_type='WINDOW_POLICY'",
+            (session_id,),
+        ).fetchall()
+        if len(policies) != 1 or json.loads(policies[0][0])["previous_pass_session"] != session.get("previous_pass_session"):
+            raise ValueError("campaign link does not match ledger")
+        current = conn.execute("SELECT * FROM paper_sessions WHERE session_id=?", (session_id,)).fetchone()
+        if not current or dict(current) != session["identity"]:
+            raise ValueError("paper session ledger identity mismatch")
+        if ledger.snapshot(at) != evidence:
+            raise ValueError("campaign observations differ from ledger")
+        if members is not None:
+            observed = {row[0] for row in conn.execute(
+                "SELECT session_id FROM paper_attempts WHERE started_at BETWEEN ? AND ?",
+                (current["window_started_at"], campaign_end.isoformat()),
+            )}
+            if observed != members:
+                raise ValueError("campaign omits or substitutes an attempt")
+    return token[0], str(path)
+
+
 def _campaign_window(experiment, artifacts, session_id, session, reports, blockers, hashes):
     """Count adjacent, separately authorized windows without merging their order budgets."""
     _validate_pass_session_summary(experiment, session_id, session, blockers)
@@ -972,7 +1015,6 @@ def _campaign_window(experiment, artifacts, session_id, session, reports, blocke
     seen, cycles, sessions, orders, broker_orders = set(), set(), set(), set(), set()
     trades = 0
     next_start = None
-    linked = session.get("previous_pass_session") is not None
     ledger_id = None
     while True:
         if session_id in seen:
@@ -990,32 +1032,10 @@ def _campaign_window(experiment, artifacts, session_id, session, reports, blocke
         if next_start is not None and instant(evidence["observed_until"]) > next_start:
             raise ValueError("overlapping paper windows")
         next_start = start
-        if linked:
-            claim = json.loads(artifacts.paper_ledger_claim_path(experiment.uuid, session_id).read_text())
-            key = (claim["ledger_instance_id"], claim["database_path"])
-            if not key[0] or (ledger_id and key != ledger_id):
-                raise ValueError("paper campaign changed ledger")
-            ledger_id = key
-            with contextlib.closing(sqlite3.connect(Path(key[1]).as_uri() + "?mode=ro", uri=True)) as conn:
-                conn.row_factory = sqlite3.Row
-                token = conn.execute("SELECT value FROM engine_state WHERE key='paper_ledger_instance_id'").fetchone()
-                policy = conn.execute(
-                    "SELECT details_json FROM paper_attempt_events WHERE session_id=? AND event_type='WINDOW_POLICY'",
-                    (session_id,),
-                ).fetchone()
-                if not token or token[0] != key[0] or not policy or (
-                    json.loads(policy[0])["previous_pass_session"] != session.get("previous_pass_session")
-                ):
-                    raise ValueError("campaign link does not match ledger")
-                at = instant(evidence["observed_until"])
-                if PaperLedger(conn, current, at).snapshot(at) != evidence:
-                    raise ValueError("campaign observations differ from ledger")
-                members = {row[0] for row in conn.execute(
-                    "SELECT session_id FROM paper_attempts WHERE started_at BETWEEN ? AND ?",
-                    (start.isoformat(), end.isoformat()),
-                )}
-                if members != seen:
-                    raise ValueError("campaign omits or substitutes an attempt")
+        key = _verify_bound_observations(artifacts, experiment, session, campaign_end=end, members=seen)
+        if ledger_id and key != ledger_id:
+            raise ValueError("paper campaign changed ledger")
+        ledger_id = key
         for row in evidence["cycles"]:
             if row["cycle_key"] in cycles:
                 raise ValueError("repeated campaign cycle")

@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 import pandas as pd
 import pytest
 
+from engine.paper_binding import open_bound_paper_db
 from engine.paper_calendar import (
     BROKER_CALENDAR,
     XNYS_PAPER_CALENDAR,
@@ -45,7 +46,13 @@ def qualified_session(registry, exp, db_path, session_id="pass-session", environ
                       order_count=100, session_kind="paper_ops_pass",
                       account_id="fake-paper-account-never-exported"):
     """Synthetic temporary events only: never real broker-paper qualification."""
-    conn = init_db(db_path)
+    artifacts = ArtifactManager(registry.root)
+    ownership = PaperRunnerOwnership(db_path, artifacts.paper_session_path(exp.uuid, session_id))
+    ownership.acquire()
+    conn = open_bound_paper_db(
+        db_path, artifacts, experiment_uuid=exp.uuid, experiment_hash=exp.experiment_hash,
+        session_id=session_id, ownership=ownership,
+    )
     identity = {
         "experiment_uuid": exp.uuid, "experiment_hash": exp.experiment_hash,
         "session_id": session_id, "session_kind": session_kind,
@@ -55,9 +62,8 @@ def qualified_session(registry, exp, db_path, session_id="pass-session", environ
         "data_grace_seconds": 64800.0, "expected_slippage_bps": 5.0,
     }
     ledger = PaperLedger(conn, identity, START)
-    ownership = PaperRunnerOwnership(db_path)
-    ownership.acquire()
     ledger.start_attempt(START, ownership)
+    ledger.bind_window({"previous_pass_session": None}, START)
     ledger.bind_account(account_id)
     cycles = XNYS_PAPER_CALENDAR.expected_cycles("1d", START, END)
     for cycle in cycles:

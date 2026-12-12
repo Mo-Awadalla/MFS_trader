@@ -106,6 +106,12 @@ class PaperRunConfig:
     write_evidence: bool = True
     data_grace_seconds: float | None = None
 
+    def __post_init__(self) -> None:
+        if self.max_cycles is not None and (
+            self.window_calendar_days is not None or self.window_market_sessions is not None
+        ):
+            raise ValueError("max_cycles cannot be combined with calendar or market-session targets")
+
 
 @dataclass
 class PaperRunState:
@@ -294,9 +300,9 @@ class PaperRunLoop:
     def _market_session_target_reached(self) -> bool:
         target = self._run_config.window_market_sessions
         if target is None:
-            target = self._run_config.max_cycles
+            return True
         sessions = {c["market_session"] for c in self._state.bar_cycles if c["result"] == "completed"}
-        return target is None or len(sessions) >= target
+        return len(sessions) >= target
 
     def _calendar_target_reached(self) -> bool:
         target = self._run_config.window_calendar_days

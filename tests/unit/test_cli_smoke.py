@@ -303,6 +303,18 @@ def test_cli_wrong_data_origin_precedes_credentials(qualified_ma, monkeypatch, u
     assert cli.main(args) == 1
 
 
+def test_conflicting_paper_limits_refused_before_broker(qualified_ma, tmp_path, monkeypatch, capsys):
+    _, _, _, args = qualified_ma
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("conflicting paper limits reached credentials")
+
+    monkeypatch.setattr(cli, "get_broker_creds", forbidden)
+    assert cli.main([*args, "--window-market-sessions", "2"]) == 1
+    assert "max_cycles" in capsys.readouterr().err
+    assert not (tmp_path / "output" / "paper_run.sqlite").exists()
+
+
 def test_cli_wrong_checkpoint_precedes_credentials(qualified_ma, tmp_path, monkeypatch):
     _, _, _, args = qualified_ma
     output = tmp_path / "output"

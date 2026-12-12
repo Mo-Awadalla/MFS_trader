@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import copy
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -86,6 +88,29 @@ class TestVerifyExperimentHash:
 
 
 class TestConfirmPaperOpsPass:
+    @pytest.mark.parametrize("damage", ["missing", "different_fill", "wrong_token", "missing_smoke"])
+    def test_confirmation_rechecks_standalone_ledger(self, registry, damage):
+        exp = registry.create(_draft("standalone"))
+        _walk_to_paper_ops(registry, exp.uuid)
+        session = write_qualified_evidence(registry, exp)
+        assert build_paper_operator_report(registry=registry, experiment_uuid=exp.uuid)["broker_paper_qualified"]
+        name = "broker-smoke" if damage == "missing_smoke" else session
+        db = registry.root / f"{name}.sqlite"
+        if damage.startswith("missing"):
+            db.rename(db.with_suffix(".offline"))
+        else:
+            with closing(sqlite3.connect(db)) as conn, conn:
+                if damage == "different_fill":
+                    conn.execute("UPDATE paper_fills SET fill_price=fill_price+1")
+                else:
+                    conn.execute("UPDATE engine_state SET value='other' WHERE key='paper_ledger_instance_id'")
+        assert not build_paper_operator_report(registry=registry, experiment_uuid=exp.uuid)["broker_paper_qualified"]
+        with pytest.raises(ConfirmedExperimentError):
+            confirm_paper_ops_pass(registry, exp.uuid, exp.experiment_hash, paper_session_id=session)
+        assert registry.get(exp.uuid).promotion_status == PromotionStatus.PAPER_OPS
+        if damage.startswith("missing"):
+            assert not db.exists()
+
     def test_promotes_to_live_dry_run(self, registry):
         exp = registry.create(_draft("promote"))
         _walk_to_paper_ops(registry, exp.uuid)

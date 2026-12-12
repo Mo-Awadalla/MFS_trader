@@ -160,6 +160,17 @@ def test_distinct_sessions_have_real_times_separate_from_watermarks(setup):
     assert payload["bar_cycles"][0]["input_data_watermark"] == "2024-04-09 00:00:00+00:00"
 
 
+@pytest.mark.parametrize("targets", [
+    {"window_market_sessions": 2}, {"window_calendar_days": 7},
+    {"window_market_sessions": 5, "window_calendar_days": 7},
+])
+def test_cycle_limit_cannot_be_shadowed_by_window_targets(setup, targets):
+    _, _, _, rc, db = setup
+    with pytest.raises(ValueError, match="max_cycles"):
+        replace(rc, max_cycles=1, **targets)
+    assert not db.exists()
+
+
 def test_repeated_static_bars_do_not_manufacture_cycles(setup):
     registry, exp, _, rc, db = setup
     result = make_loop(setup, run_config=replace(rc, max_cycles=3)).run(bars(), db)
