@@ -28,6 +28,7 @@ from experiments.corrected_evaluations import EvaluationInputs, run_current_eval
 from experiments.models import (
     DataVersionSpec,
     DateRangeSpec,
+    Experiment,
     ExperimentDraft,
     ExperimentSnapshot,
     PromotionStatus,
@@ -159,7 +160,7 @@ def _replay(config: Config, panel: pd.DataFrame, params, capital: float):
     return returns, trades
 
 
-def evaluate_candidate(config: Config, registry: ExperimentRegistry, label: str):
+def evaluate_candidate(config: Config, registry: ExperimentRegistry, label: str) -> Experiment:
     if (config.mode != Mode.PAPER or config.live_deployment.authorized or len(config.data) != 1
             or config.raw.get("paper_data_source") != "alpaca" or config.data[0].adjustment != "split_dividend"
             or config.portfolio.sizing_method != "fixed_fraction" or config.portfolio.dollar_neutral

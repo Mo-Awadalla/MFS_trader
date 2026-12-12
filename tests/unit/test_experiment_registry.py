@@ -165,7 +165,7 @@ class TestExperimentRegistry:
                 exp.uuid, PromotionStatus.LIVE_DRY_RUN
             )
 
-    def test_single_strategy_first_live_blocks_seconds_live_entry(self, registry):
+    def test_single_strategy_first_live_blocks_second_live_entry(self, registry):
         from experiments.models import IllegalPromotionTransitionError
 
         first = registry.create(_draft("first", window=15))
@@ -198,7 +198,8 @@ class TestExperimentRegistry:
 
     def test_snapshot_immutable_after_create(self, registry):
         exp = registry.create(_draft())
-        original_hash = exp.experiment_hash
+        parameters = exp.snapshot.parameters.copy()
+        exp.snapshot.parameters.clear()
         reloaded = registry.get(exp.uuid)
-        assert reloaded.experiment_hash == original_hash
-        assert reloaded.snapshot.parameters == exp.snapshot.parameters
+        assert reloaded.experiment_hash == exp.experiment_hash
+        assert reloaded.snapshot.parameters == parameters

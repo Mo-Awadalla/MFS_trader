@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import requests
@@ -33,6 +33,9 @@ from execution.base import (
     BrokerPosition,
     QuoteEvidence,
 )
+
+if TYPE_CHECKING:
+    from portfolio.accounting import AccountHistory
 
 log = structlog.get_logger(__name__)
 
@@ -310,7 +313,7 @@ class AlpacaAdapter(BrokerAdapter):
         except Exception as exc:
             raise RuntimeError(f"Alpaca {resource} unavailable: {exc}") from exc
 
-    def get_paper_history(self):
+    def get_paper_history(self) -> AccountHistory:
         from execution.alpaca.history import paper_history
 
         if self._base_url != "https://paper-api.alpaca.markets":

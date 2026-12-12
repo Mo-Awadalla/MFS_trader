@@ -401,12 +401,8 @@ def test_immutable_completed_session_cannot_trade_again(setup):
     assert broker.connections == 0
 
 
-def test_operator_overrides_are_notes_not_trades_or_drill_proof(setup):
-    _, _, _, rc, db = setup
-    claimed = replace(rc, window_trades=1000, insufficient_activity_override_approved=True,
-                      kill_switch_drill={"new_orders_blocked": True, "kill_switch_drill_evidence_exists": True},
-                      slippage_samples=({"actual_slippage_bps": 1, "expected_slippage_bps": 5},))
-    result = make_loop(setup, run_config=claimed).run(bars(), db)
+def test_idle_simulation_produces_no_trade_or_drill_evidence(setup):
+    result = make_loop(setup).run(bars(), setup[-1])
     payload = json.loads(Path(result.evidence_path).read_text())
     assert payload["window"]["trades"] == 0
     assert payload["slippage_samples"] == []

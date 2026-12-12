@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -87,7 +89,7 @@ class PaperHalted(ValueError):
     pass
 
 
-def check_paper_halt(conn):
+def check_paper_halt(conn: sqlite3.Connection) -> None:
     if conn.execute("SELECT 1 FROM engine_state WHERE key='halted' AND value='true'").fetchone():
         raise PaperHalted("persistent paper halt blocks submission")
 
@@ -101,7 +103,7 @@ class PaperSubmissionGuard:
     """
 
     def __init__(self, ledger: Any, broker: Any, caps: PaperCaps, clock: Any, *,
-                 check_switch=None, observe_only: bool = False):
+                 check_switch: Callable[[], None] | None = None, observe_only: bool = False):
         self.check_switch = check_switch
         self.observe_only = observe_only
         validate_tiny_paper_caps(caps)

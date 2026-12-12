@@ -1,6 +1,7 @@
 """Paper ledger liveness, online SQLite snapshots and safe recovery rehearsals."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -68,7 +69,7 @@ def snapshot(source: Path, destination: Path, *, restore: bool = False) -> None:
         os.link(checksum, destination.with_suffix(destination.suffix + ".sha256"))
 
 
-def _watch(args) -> int:
+def _watch(args: argparse.Namespace) -> int:
     if not args.config:
         raise ValueError("paper-watch requires --config before the command")
     cfg = load_config(args.config, load_env=False)
@@ -108,7 +109,7 @@ def _watch(args) -> int:
         time.sleep(max(1, min(30, settings.watchdog_heartbeat_timeout_seconds / 3)))
 
 
-def _operate(args) -> int:
+def _operate(args: argparse.Namespace) -> int:
     try:
         if args.command == "paper-watch":
             return _watch(args)
@@ -120,7 +121,7 @@ def _operate(args) -> int:
         return 1
 
 
-def register_paper_operations(sub) -> None:
+def register_paper_operations(sub: argparse._SubParsersAction) -> None:
     watch = sub.add_parser("paper-watch", help="Monitor the latest paper attempt independently")
     watch.add_argument("--db", type=Path, required=True)
     watch.add_argument("--session-id", required=True)

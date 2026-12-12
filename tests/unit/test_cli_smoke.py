@@ -215,6 +215,20 @@ def test_paper_run_cli_refuses_alpaca_paper_before_broker_construction(
         registry.close()
 
 
+@pytest.mark.parametrize("claim", [
+    ["--window-trades", "100"], ["--window-unplanned-interruptions", "0"],
+    ["--insufficient-activity-override-approved"], ["--slippage-samples-json", "[]"],
+    ["--kill-switch-drill-json", "{}"],
+])
+def test_paper_run_rejects_operator_supplied_activity(claim, tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--config", "unused.toml", "paper-run", "--session-id", "s",
+                  "--experiment-root", str(tmp_path / "store"), "--experiment-uuid", "u",
+                  "--experiment-hash", "a" * 64, *claim])
+    assert exc.value.code == 2
+    assert not (tmp_path / "store").exists()
+
+
 @pytest.mark.parametrize("command", ["paper-trade-ma", "paper-dry-run-ma"])
 def test_retired_legacy_cli_cannot_load_configuration(command, monkeypatch):
     def forbidden(*args, **kwargs):

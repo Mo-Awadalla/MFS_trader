@@ -446,17 +446,25 @@ def run_simulated_paper_drills(
         for name, result in drills.items()
         if not result.get("passed")
     ]
-    payload = _base_session_payload(
-        experiment,
-        session_id=session_id,
-        operator=operator,
-        broker="sim_broker",
-        session_type="simulated_drills",
-        caps=caps,
-        passed=not blockers,
-        blockers=blockers,
-        details={"drills": drills},
-    )
+    payload = {
+        "experiment_uuid": experiment.uuid,
+        "experiment_hash": experiment.experiment_hash,
+        "promotion_status": experiment.promotion_status.value,
+        "session_id": session_id,
+        "session_kind": PAPER_OPS_SMOKE_SESSION_KIND,
+        "session_type": "simulated_drills",
+        "operator": operator,
+        "broker": "sim_broker",
+        "caps": caps.to_dict(),
+        "lifecycle_gates": {
+            "status_is_paper_ops": experiment.promotion_status == PromotionStatus.PAPER_OPS,
+            "hash_verified": True,
+            "kill_switch_clear": True,
+        },
+        "passed": not blockers,
+        "blockers": blockers,
+        "details": {"drills": drills},
+    }
     path = artifacts.write_paper_session_json(experiment_uuid, session_id, payload)
     return PaperSessionResult(
         experiment_uuid=experiment_uuid,
@@ -614,40 +622,6 @@ def _drill_order(suffix: str) -> BrokerOrderRequest:
         limit_price=1.0,
         asset_class="equity",
     )
-
-
-def _base_session_payload(
-    experiment: Experiment,
-    *,
-    session_id: str,
-    operator: str | None,
-    broker: str,
-    session_type: str,
-    caps: PaperCaps,
-    passed: bool,
-    blockers: list[str],
-    details: dict[str, Any],
-) -> dict[str, Any]:
-    return {
-        "experiment_uuid": experiment.uuid,
-        "experiment_hash": experiment.experiment_hash,
-        "promotion_status": experiment.promotion_status.value,
-        "session_id": session_id,
-        "session_kind": _session_kind_for_type(session_type),
-        "session_type": session_type,
-        "operator": operator,
-        "broker": broker,
-        "caps": caps.to_dict(),
-        "lifecycle_gates": {
-            "status_is_paper_ops": experiment.promotion_status == PromotionStatus.PAPER_OPS,
-            "hash_verified": True,
-            "kill_switch_clear": True,
-        },
-        "passed": passed,
-        "blockers": blockers,
-        "details": details,
-    }
-
 
 
 def _positions_to_dicts(positions: Any) -> list[dict[str, Any]]:
@@ -894,12 +868,6 @@ def _observed_reports(session: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for report in reports.values():
         report["identity"] = evidence["identity"]
     return reports
-
-
-def _session_kind_for_type(session_type: str) -> str:
-    if session_type in {"simulated_drills", "alpaca_paper_smoke", "paper_run"}:
-        return PAPER_OPS_SMOKE_SESSION_KIND
-    return session_type
 
 
 def _read_required_session(

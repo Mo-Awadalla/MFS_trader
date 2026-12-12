@@ -101,11 +101,6 @@ class PaperRunConfig:
     bar_frequency: str = "1d"
     window_calendar_days: int | None = None
     window_market_sessions: int | None = None
-    window_trades: int | None = None
-    window_unplanned_interruptions: int = 0
-    insufficient_activity_override_approved: bool = False
-    slippage_samples: tuple[dict[str, Any], ...] = ()
-    kill_switch_drill: dict[str, Any] = field(default_factory=dict)
     sleep_between_bars_seconds: float = 60.0
     max_cycles: int | None = None
     write_evidence: bool = True
@@ -683,13 +678,6 @@ class PaperRunLoop:
             "window": observed["window"],
             "portfolio_state": self._current_portfolio_state(),
             "slippage_samples": observed["slippage_samples"],
-            "operator_notes": {
-                "claimed_trades": self._run_config.window_trades,
-                "claimed_interruptions": self._run_config.window_unplanned_interruptions,
-                "insufficient_activity_override_approved": self._run_config.insufficient_activity_override_approved,
-                "slippage_samples": list(self._run_config.slippage_samples),
-                "kill_switch_drill": self._run_config.kill_switch_drill,
-            },
             "halted": self._state.halted,
             "halt_reason": self._state.halt_reason,
             "total_orders_submitted": self._state.total_orders_submitted,

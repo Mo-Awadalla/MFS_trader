@@ -89,7 +89,7 @@ def _command(args: argparse.Namespace) -> int:
         return 1
 
 
-def register_paper_commands(sub) -> None:
+def register_paper_commands(sub: argparse._SubParsersAction) -> None:
     for name, description in {
         "paper-evaluate": "Freeze a new candidate and run the offline numerical gates",
         "paper-admit": "Manually enter paper_ops without contacting the broker",

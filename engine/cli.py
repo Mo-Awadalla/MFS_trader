@@ -8,7 +8,6 @@ import json
 import sys
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 
@@ -74,8 +73,6 @@ def cmd_report(args: argparse.Namespace) -> int:
         print(f"Wrote {args.format} operational report: {args.output}")
     else:
         if args.format == "json":
-            import json
-
             print(json.dumps(report.to_dict(), indent=2, default=str))
         else:
             print(format_operational_report(report))
@@ -195,7 +192,6 @@ def _open_registry(args: argparse.Namespace):
 def cmd_experiment_status(args: argparse.Namespace) -> int:
     """Print a read-only Experiment lifecycle and evidence assessment."""
     from experiments.lifecycle import RuntimeObservationStatus
-    from experiments.models import ExperimentNotFoundError
 
     root = Path(args.experiment_root)
     if not root.is_dir() or not (root / "index.sqlite").is_file():
@@ -251,7 +247,6 @@ def cmd_experiment_status(args: argparse.Namespace) -> int:
 
 def cmd_confirm_paper_ops_pass(args: argparse.Namespace) -> int:
     """Operator confirmation: paper_ops -> live_dry_run."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_paper_ops_pass,
@@ -285,7 +280,6 @@ def cmd_confirm_paper_ops_pass(args: argparse.Namespace) -> int:
 
 def cmd_confirm_resume(args: argparse.Namespace) -> int:
     """Operator confirmation: suspended -> suspended_from_status (+ clear kill switch)."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_resume,
@@ -316,7 +310,6 @@ def cmd_confirm_resume(args: argparse.Namespace) -> int:
 
 def cmd_confirm_retire(args: argparse.Namespace) -> int:
     """Operator confirmation: any non-terminal stage -> retired."""
-    from experiments.models import ExperimentNotFoundError
     from experiments.operator_confirmations import (
         ConfirmedExperimentError,
         confirm_retire,
@@ -468,13 +461,6 @@ def cmd_paper_run(args: argparse.Namespace) -> int:
             bar_frequency=args.frequency,
             window_calendar_days=args.window_calendar_days,
             window_market_sessions=args.window_market_sessions,
-            window_trades=args.window_trades,
-            window_unplanned_interruptions=args.window_unplanned_interruptions,
-            insufficient_activity_override_approved=(
-                args.insufficient_activity_override_approved
-            ),
-            slippage_samples=tuple(_load_json_list_arg(args.slippage_samples_json)),
-            kill_switch_drill=_load_json_object_arg(args.kill_switch_drill_json),
             sleep_between_bars_seconds=args.sleep,
             max_cycles=args.max_cycles,
         )
@@ -542,26 +528,6 @@ def _apply_paper_caps_overrides(cfg, args):
             max_open_paper_exposure=max_open_paper_exposure,
         ),
     )
-
-
-def _load_json_list_arg(value: str | None) -> list[dict[str, Any]]:
-    if not value:
-        return []
-    payload = json.loads(Path(value).read_text(encoding="utf-8") if Path(value).exists() else value)
-    if not isinstance(payload, list):
-        raise ValueError("expected JSON list")
-    if not all(isinstance(item, dict) for item in payload):
-        raise ValueError("expected JSON list of objects")
-    return payload
-
-
-def _load_json_object_arg(value: str | None) -> dict[str, Any]:
-    if not value:
-        return {}
-    payload = json.loads(Path(value).read_text(encoding="utf-8") if Path(value).exists() else value)
-    if not isinstance(payload, dict):
-        raise ValueError("expected JSON object")
-    return payload
 
 
 def cmd_paper_operator_report(args: argparse.Namespace) -> int:
@@ -844,30 +810,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--window-market-sessions",
         type=int,
         help="Predeclared market-session count for paper_ops_pass evidence",
-    )
-    p_paper_run.add_argument(
-        "--window-trades",
-        type=int,
-        help="Predeclared trade count for paper_ops_pass evidence",
-    )
-    p_paper_run.add_argument(
-        "--window-unplanned-interruptions",
-        type=int,
-        default=0,
-        help="Unplanned interruption count for paper ops smoke/pass evidence",
-    )
-    p_paper_run.add_argument(
-        "--insufficient-activity-override-approved",
-        action="store_true",
-        help="Record explicit operator-approved insufficient-activity override",
-    )
-    p_paper_run.add_argument(
-        "--slippage-samples-json",
-        help="JSON list or file path of slippage samples for paper_ops_pass",
-    )
-    p_paper_run.add_argument(
-        "--kill-switch-drill-json",
-        help="JSON object or file path with kill-switch drill evidence",
     )
     p_paper_run.add_argument(
         "--sleep", type=float, default=60.0, help="Seconds to sleep between bar cycles"
