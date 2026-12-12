@@ -186,6 +186,8 @@ The implementation lives in `validation/gauntlet.py` with sub-engines under `val
 
 ## Operational safety spine
 
+See [Run a paper campaign](docs/release/paper-operations.md) for the private candidate evaluation, observation-only smoke, bounded sessions, and recovery procedure. The disabled candidate template is not a trading approval.
+
 The repo includes paper/live plumbing, but broker authority is intentionally gated:
 
 - deterministic client order IDs

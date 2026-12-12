@@ -23,6 +23,7 @@ from config.schema import (
 )
 from engine import cli
 from engine.paper_evidence import digest
+from engine.paper_session import run_simulated_paper_drills
 from experiments.backfill import build_bb_aapl_1d_default_snapshot
 from experiments.models import ExperimentDraft, PromotionStatus
 from experiments.registry import ExperimentRegistry
@@ -260,6 +261,10 @@ def qualified_ma(tmp_path, monkeypatch, request):
     registry.transition_promotion_status(experiment.uuid, PromotionStatus.VALIDATION_RUNNING)
     registry.transition_promotion_status(experiment.uuid, PromotionStatus.VALIDATION_PASSED)
     experiment = enter_paper_ops(registry, experiment.uuid)
+    run_simulated_paper_drills(
+        registry=registry, config=config, experiment_uuid=experiment.uuid,
+        experiment_hash=experiment.experiment_hash, operator="test", session_id="drills",
+    )
     monkeypatch.setattr(cli, "load_config", lambda *a, **k: config)
     from engine.shakedown import make_synthetic_bars
     monkeypatch.setattr("data.pipeline.load_bars", lambda *a, **k: make_synthetic_bars(n=240, seed=21))

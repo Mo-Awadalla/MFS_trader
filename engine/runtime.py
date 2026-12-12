@@ -155,10 +155,12 @@ class TradingEngine:
             risk_state_reader=self._risk_state_for_outbound,
             metadata_reader=self._risk_metadata,
             allow_short=config.live_deployment.allow_short,
+            verify_account=paper_submission_guard.verify_account if paper_submission_guard else None,
         )
         self._oms = OMS(
             broker, conn, self._logger, environment=config.mode.value,
             outbound_risk_guard=outbound_guard,
+            submission_gate=paper_submission_guard.check_admission if paper_submission_guard else None,
         )
         self._state = EngineState(mode=EngineMode(config.mode.value))
 
@@ -395,8 +397,13 @@ class TradingEngine:
         external_cash_flow: float | None = None,
     ) -> tuple[PortfolioState, DrawdownState, dict[str, dict[str, Any]], list[dict[str, Any]]]:
         """Read and persist one broker snapshot before any strategy/order work."""
+        history = None
+        if self._state.mode == EngineMode.PAPER and self._paper_submission_guard is not None:
+            reader = getattr(self._broker, "get_paper_history", None)
+            if reader is not None:
+                history = reader()
         started_at = datetime.now(UTC)
-        if external_cash_flow is None:
+        if history is None and external_cash_flow is None:
             external_cash_flow = broker_external_cash_flow(self._broker)
         account = self._broker.get_account()
         broker_positions = self._broker.get_positions()
@@ -427,7 +434,9 @@ class TradingEngine:
         if (snapshot.observed_at - started_at).total_seconds() > 5.0:
             raise ValueError("broker account snapshot reads exceeded the five second collection window")
         snapshot.validate()
-        account_risk = self._account_risk.record(snapshot)
+        if self._paper_submission_guard is not None:
+            self._paper_submission_guard.verify_account(account.account_id)
+        account_risk = self._account_risk.record(snapshot, history=history)
         self._latest_account_risk = account_risk
         self._latest_risk_observed_at = observed_at
         positions = {
@@ -730,6 +739,10 @@ class TradingEngine:
                     "against confirmed positions without same-symbol pending orders may proceed."
                 ),
             )
+
+        if self._paper_submission_guard is not None and self._paper_submission_guard.observe_only:
+            self._log_cycle_complete(cycle_id, bar_ts)
+            return evaluation
 
         for target in evaluation.adjusted_targets:
             # Compute delta from current position

@@ -32,6 +32,7 @@ from engine.paper_binding import open_bound_paper_db
 from engine.paper_evidence import PaperLedger, digest
 from engine.paper_guard import PaperRunnerOwnership
 from engine.paper_run import PaperRunConfig, PaperRunLoop
+from engine.paper_session import run_simulated_paper_drills
 from engine.paper_strategy import BROKER_PAPER_EXECUTION_MODE
 from execution.alpaca.adapter import AlpacaAdapter
 from execution.base import OrderSide, OrderType
@@ -666,7 +667,13 @@ def qualified_ma(tmp_path):
         experiment_uuid=exp.uuid, experiment_hash=exp.experiment_hash, experiment_root=registry.root,
         session_id="qualified", max_cycles=1, data_grace_seconds=60,
     )
-    yield config, parameters, run_config, Clock(), tmp_path / "qualified.sqlite"
+    run_simulated_paper_drills(
+        registry=registry, config=config, experiment_uuid=exp.uuid,
+        experiment_hash=exp.experiment_hash, operator="test", session_id="drills",
+    )
+    clock = Clock()
+    clock.now = datetime(2024, 4, 10, 13, 30, tzinfo=UTC)
+    yield config, parameters, run_config, clock, tmp_path / "qualified.sqlite"
     registry.close()
 
 

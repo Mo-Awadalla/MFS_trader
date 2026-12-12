@@ -14,6 +14,33 @@ from risk.engine import DrawdownState
 
 
 @dataclass(frozen=True)
+class PeriodBalance:
+    baseline: float
+    net_flow: float
+    peak: float
+
+
+@dataclass(frozen=True)
+class AccountHistory:
+    account_id: str
+    observed_at: datetime
+    periods: dict[str, PeriodBalance]
+
+    def validate(self, snapshot: PortfolioSnapshot) -> None:
+        if (snapshot.broker != "alpaca" or snapshot.account_id != self.account_id
+                or snapshot.currency != "USD" or self.observed_at.tzinfo is None
+                or self.observed_at.astimezone(UTC).date() != snapshot.observed_at.astimezone(UTC).date()
+                or not timedelta(0) <= snapshot.observed_at - self.observed_at <= timedelta(seconds=60)):
+            raise ValueError("account history is stale or mismatched")
+        if set(self.periods) != {"daily", "weekly", "monthly"}:
+            raise ValueError("incomplete account risk history")
+        for value in self.periods.values():
+            if (not _finite_positive(value.baseline) or not _finite(value.net_flow)
+                    or not _finite(value.peak) or value.peak < value.baseline):
+                raise ValueError("invalid account period history")
+
+
+@dataclass(frozen=True)
 class PortfolioSnapshot:
     """One coherent account observation consumed by sizing and risk.
 
@@ -189,8 +216,10 @@ class AccountRiskRepository:
         )
         self._conn.commit()
 
-    def record(self, snapshot: PortfolioSnapshot) -> AccountRiskState:
+    def record(self, snapshot: PortfolioSnapshot, *, history: AccountHistory | None = None) -> AccountRiskState:
         snapshot.validate()
+        if history is not None:
+            history.validate(snapshot)
         observed = snapshot.observed_at.astimezone(UTC)
         stamp = observed.isoformat()
         latest_snapshot = self._conn.execute(
@@ -202,16 +231,23 @@ class AccountRiskRepository:
             "SELECT 1 FROM account_risk_periods WHERE broker=? AND account_id=? LIMIT 1",
             (snapshot.broker, snapshot.account_id),
         ).fetchone() is not None
-        if latest_snapshot is None and not snapshot.allow_new_baseline:
+        if history is None and latest_snapshot is None and not snapshot.allow_new_baseline:
             raise ValueError(
                 "period risk history is unavailable for this existing account; "
                 "baseline initialization is permitted only for an explicitly new isolated simulation"
             )
         if latest_snapshot is not None and not has_period_history:
             raise ValueError("period risk baseline history is missing for an account with prior snapshots")
-        if latest_snapshot is not None and snapshot.external_cash_flow is None:
+        if history is None and latest_snapshot is not None and snapshot.external_cash_flow is None:
             raise ValueError("external cash-flow evidence is required after the first account snapshot")
         cash_flow = float(snapshot.external_cash_flow or 0.0)
+        if history is not None:
+            prior = self._conn.execute(
+                "SELECT external_cash_flow FROM account_risk_periods "
+                "WHERE broker=? AND account_id=? AND period_kind='D' AND period_key=?",
+                (snapshot.broker, snapshot.account_id, observed.date().isoformat()),
+            ).fetchone()
+            cash_flow = history.periods["daily"].net_flow - (prior[0] if prior else 0.0)
         unrealized = sum(float(position.unrealized_pnl or 0.0) for position in snapshot.positions)
         serialized_positions = [
             {
@@ -233,7 +269,7 @@ class AccountRiskRepository:
         keys = {"daily": "D", "weekly": "W", "monthly": "M"}
 
         with self._conn:
-            self._conn.execute(
+            inserted = self._conn.execute(
                 "INSERT INTO account_risk_snapshots "
                 "(broker,account_id,observed_at,cash,equity,currency,external_cash_flow,realized_pnl,unrealized_pnl,positions_json,pending_orders_json) "
                 "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
@@ -252,7 +288,19 @@ class AccountRiskRepository:
                     "WHERE broker=? AND account_id=? AND period_kind=? AND period_key=?",
                     (snapshot.broker, snapshot.account_id, keys[name], period_key),
                 ).fetchone()
-                if row is None:
+                if history is not None:
+                    balance = history.periods[name]
+                    baseline, flow_total = balance.baseline, balance.net_flow
+                    if row and not math.isclose(row[0], baseline, abs_tol=0.005):
+                        raise ValueError(f"{name} historical balance changed; reconcile before continuing")
+                    high = max(balance.peak, snapshot.equity - flow_total, row[2] if row else baseline)
+                    self._conn.execute(
+                        "INSERT INTO account_risk_periods VALUES (?,?,?,?,?,?,?) "
+                        "ON CONFLICT(broker,account_id,period_kind,period_key) DO UPDATE SET "
+                        "external_cash_flow=excluded.external_cash_flow,high_water_mark=excluded.high_water_mark",
+                        (snapshot.broker, snapshot.account_id, keys[name], period_key, baseline, flow_total, high),
+                    )
+                elif row is None:
                     if latest_snapshot is not None and not snapshot.allow_new_baseline:
                         raise ValueError(
                             f"{name} risk baseline history is missing or unavailable for this account period"
@@ -285,12 +333,10 @@ class AccountRiskRepository:
                 values[name] = (snapshot.equity - baseline - flow_total, baseline, flow_total)
                 high_water_mark = max(high_water_mark, high)
 
-        total_period_pnl = values["monthly"][0]
-        realized = total_period_pnl - unrealized
-        with self._conn:
+            realized = values["monthly"][0] - unrealized
             self._conn.execute(
-                "UPDATE account_risk_snapshots SET realized_pnl=? WHERE id=last_insert_rowid()",
-                (realized,),
+                "UPDATE account_risk_snapshots SET realized_pnl=? WHERE id=?",
+                (realized, inserted.lastrowid),
             )
         return AccountRiskState(
             daily_pnl=values["daily"][0],

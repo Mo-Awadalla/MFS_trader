@@ -19,7 +19,9 @@ Critical rules:
 from __future__ import annotations
 
 import hashlib
+import math
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -95,7 +97,9 @@ class OMS:
         outbound_risk_guard: Callable[
             [OrderIntent, QuoteEvidence, BrokerOpenOrdersSnapshot], None
         ] | None = None,
+        submission_gate: Callable[[], None] | None = None,
     ):
+        self._submission_gate = submission_gate
         self._broker = broker
         self._conn = conn
         self._logger = event_logger
@@ -246,6 +250,8 @@ class OMS:
             asset_class=intent.asset_class,
         )
 
+        if self._submission_gate is not None:
+            self._submission_gate()
         try:
             response = self._broker.submit_order(request)
         except Exception as e:
@@ -261,10 +267,37 @@ class OMS:
             self._update_order_state(client_order_id, OrderState.TIMEOUT, intent)
             return client_order_id
 
-        # 3. Process response
+        if self._submission_gate and self._broker.name == "alpaca":
+            response = self._await_paper_fill(request, response)
         self._process_broker_response(client_order_id, response, intent)
 
         return client_order_id
+
+    def _await_paper_fill(self, request: BrokerOrderRequest, response: BrokerOrderResponse) -> BrokerOrderResponse:
+        """Only book the cumulative fill once. An ambiguous outcome keeps the reservation locked."""
+        broker_id = response.broker_order_id
+        previous = 0.0
+        for attempt in range(11):
+            if response.status in {"TIMEOUT", "REJECTED"}:
+                break
+            if (not broker_id or response.broker_order_id != broker_id
+                    or response.client_order_id != request.client_order_id
+                    or not previous <= response.filled_qty <= request.quantity
+                    or not math.isclose(response.filled_qty + response.remaining_qty, request.quantity, abs_tol=1e-9)):
+                raise ValueError("inconsistent paper order response")
+            if response.status == "FILLED":
+                if (response.remaining_qty != 0 or not response.avg_fill_price
+                        or not math.isfinite(response.avg_fill_price) or response.avg_fill_price <= 0):
+                    raise ValueError("invalid paper fill")
+                return response
+            if response.status not in {"ACKNOWLEDGED", "PARTIALLY_FILLED"} or attempt == 10:
+                break
+            previous = response.filled_qty
+            time.sleep(0.25)
+            response = self._broker.get_order_status(request.client_order_id)
+            if response is None:
+                raise ValueError("paper order status unavailable")
+        return response
 
     def _log_intent(self, client_order_id: str, intent: OrderIntent, state: OrderState) -> None:
         """Log the order intent to DB (orders_live + events)."""

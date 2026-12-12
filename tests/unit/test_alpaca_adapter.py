@@ -611,7 +611,7 @@ class TestIdempotencyClientOrderId:
         responses.add(
             responses.POST,
             f"{PAPER_URL}/v2/orders",
-            json=ORDER_FILLED,
+            json={**ORDER_FILLED, "client_order_id": "deterministic_id_abc123"},
             status=201,
         )
         adapter.connect()

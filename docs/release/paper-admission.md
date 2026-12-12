@@ -33,12 +33,10 @@ PASS reports remain readable historical material, not current qualification.
 Confirmation records hashes of the accepted prerequisite artifacts alongside
 the full pass-session evidence.
 
-The retired one-shot smoke producer remains removed. This validator adds no
-broker access or replacement producer. In the absence of qualifying retained
-broker-smoke evidence, qualification remains blocked; no requirement is relaxed
-to work around that absence. Regression fixtures use explicitly synthetic
-temporary events and real temporary SQLite only, never real broker qualification
-or changes to real Experiment metadata.
+The retired one-shot producer remains removed. The [continuous paper runner](paper-operations.md)
+now records `alpaca_paper_smoke` after an observation-only Alpaca window.
+It must meet all smoke thresholds before any pass segment may submit orders.
+Offline fixtures are not evidence for real experiments.
 
 ## Guarded continuous boundary
 

@@ -26,11 +26,11 @@ leaves a durable halted attempt with its original reason and no broker activity.
 
 ## Calendar and cycles
 
-The declaration `XNYS-mfs / 2026.1` covers 2024-01-01 through 2026-12-31. It excludes weekends and the NYSE full-day holidays, including the 2025-01-09 mourning closure, and specifies 13:00 New York early closes. All exchange instants use `America/New_York`, including DST changes. Queries outside coverage fail closed; extending coverage requires a reviewed calendar declaration and regressions, not an implicit extrapolation.
+The declaration `XNYS-mfs / 2028.1` covers 2024 through 2028 using the [NYSE calendar](https://www.nyse.com/trade/hours-calendars). `2026.1` retains its original cutoff for historical evidence. `2028.1-observed` schedules a session's closing bar at the next regular open, including after holidays and early closes. A bar's timestamp identifies the input. The session count uses the day of observation. Coverage outside the declared years is unavailable.
 
 Expected cycles come from calendar sessions and the configured cadence, never loop iterations. Daily labels use the UTC session date; intraday labels use the interval start. The final interval on an early close is shortened to the actual close. Expected time, actual start, actual completion and the input-data watermark are separate fields. A daily bar becomes eligible at the exchange close, and only cycles whose expected time is in the actual observation window count. Old historical bars do not become current paper sessions.
 
-One eligible cycle can complete only once. Repeated, stale, premature, holiday and weekend labels cannot create completions. Unique observed exchange sessions are counted separately from cycle count. Missing calendar-derived cycles remain in the denominator even when no row or no new data arrives. An overdue cycle is durably recorded and halts the loop rather than leaving a perfect ratio while waiting forever. The default grace is one intraday cadence, or 18 hours after the daily close to accommodate the existing next-date daily-data availability convention. Tests inject the clock and sleeper.
+Each eligible cycle can complete once. Missing cycles remain in the denominator. Overdue cycles halt the loop. The broker grace period is one cadence, capped at 15 minutes. Daily broker observations have 15 minutes after the next open. The [paper runbook](paper-operations.md) describes separate session caps, window linking, and the independent watchdog.
 
 ## Orders, fills and slippage
 

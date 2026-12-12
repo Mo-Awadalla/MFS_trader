@@ -83,6 +83,15 @@ class PaperRunnerOwnership:
         self.release()
 
 
+class PaperHalted(ValueError):
+    pass
+
+
+def check_paper_halt(conn):
+    if conn.execute("SELECT 1 FROM engine_state WHERE key='halted' AND value='true'").fetchone():
+        raise PaperHalted("persistent paper halt blocks submission")
+
+
 class PaperSubmissionGuard:
     """Reserve actual order notional durably before OMS can cause effects.
 
@@ -91,7 +100,10 @@ class PaperSubmissionGuard:
     Research/replay engines do not install this paper-only guard.
     """
 
-    def __init__(self, ledger: Any, broker: Any, caps: PaperCaps, clock: Any):
+    def __init__(self, ledger: Any, broker: Any, caps: PaperCaps, clock: Any, *,
+                 check_switch=None, observe_only: bool = False):
+        self.check_switch = check_switch
+        self.observe_only = observe_only
         validate_tiny_paper_caps(caps)
         for value in caps.to_dict().values():
             if finite(value) <= 0:
@@ -100,6 +112,39 @@ class PaperSubmissionGuard:
         self.broker = broker
         self.caps = caps
         self.clock = clock
+
+    def verify_account(self, account_id: str) -> None:
+        identity = self.ledger.identity
+        if digest([identity["experiment_uuid"], identity["broker_environment"], account_id]) != identity["account_fingerprint"]:
+            raise ValueError("paper broker account changed before submission")
+
+    def check_admission(self) -> None:
+        self.ledger.assert_active_attempt()
+        check_paper_halt(self.ledger.conn)
+        if self.check_switch is not None:
+            self.check_switch()
+
+    def exercise_interlock(self) -> None:
+        """Exercise the actual order gate without committing or clearing an operator halt."""
+        self.check_admission()
+        conn = self.ledger.conn
+        conn.execute("SAVEPOINT paper_interlock")
+        try:
+            conn.execute(
+                "INSERT INTO engine_state VALUES ('halted','true',datetime('now')) "
+                "ON CONFLICT(key) DO UPDATE SET value='true'"
+            )
+            try:
+                self.check_admission()
+            except PaperHalted:
+                pass
+            else:
+                raise RuntimeError("paper interlock did not refuse order admission")
+        finally:
+            conn.execute("ROLLBACK TO paper_interlock")
+            conn.execute("RELEASE paper_interlock")
+        self.check_admission()
+        self.ledger.record_kill_switch_block("planned pre-submit interlock drill", self.clock())
 
     def _check_observed_orders(self) -> float:
         total = 0.0
@@ -185,7 +230,9 @@ class PaperSubmissionGuard:
         return exposure
 
     def reserve(self, intent: OrderIntent) -> str:
-        self.ledger.assert_active_attempt()
+        self.check_admission()
+        if self.observe_only:
+            raise ValueError("broker smoke cannot submit orders")
         quantity = finite(intent.quantity)
         price = finite(self.broker.get_price(intent.symbol))
         if quantity <= 0 or price <= 0:

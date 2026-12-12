@@ -34,7 +34,9 @@ class OutboundRiskGuard:
         metadata_reader: RiskMetadataReader,
         allow_short: bool,
         equity_cap: float | None = None,
+        verify_account: Callable[[str], None] | None = None,
     ) -> None:
+        self._verify_account = verify_account
         self._broker = broker
         self._conn = conn
         self._risk = risk_engine
@@ -55,6 +57,8 @@ class OutboundRiskGuard:
         broker_orders.validate(max_age=timedelta(seconds=5))
 
         account = self._broker.get_account()
+        if self._verify_account is not None:
+            self._verify_account(account.account_id)
         positions = self._broker.get_positions()
         observed_at = datetime.now(UTC)
         pending = merge_pending_orders(broker_orders, get_open_orders(self._conn))
