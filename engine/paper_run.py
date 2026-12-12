@@ -693,7 +693,7 @@ class PaperRunLoop:
             "halted": self._state.halted,
             "halt_reason": self._state.halt_reason,
             "total_orders_submitted": self._state.total_orders_submitted,
-            "order_lifecycle": self._read_order_lifecycle_snapshot(),
+            "order_lifecycle": evidence["orders"],
             "errors": list(self._state.errors),
             "passed": (
                 final and not self._state.halted and not self._state.errors
@@ -715,6 +715,8 @@ class PaperRunLoop:
                 payload,
             )
             self._state.evidence_path = str(path)
+            if not observed["window"]:
+                return
             if self._run_config.session_kind == PAPER_OPS_PASS_SESSION_KIND:
                 self._write_pass_reports()
             elif self._run_config.session_kind == PAPER_OPS_SMOKE_SESSION_KIND:
@@ -813,13 +815,6 @@ class PaperRunLoop:
             return None
         authority = self._engine.state.portfolio_state_authority
         return authority.value if authority is not None else None
-
-    def _read_order_lifecycle_snapshot(self) -> list[dict[str, Any]]:
-        if self._conn is None:
-            return []
-        if self._ledger is None:
-            return []
-        return self._ledger.snapshot(self._clock())["orders"]
 
     def _sleep_between_cycles(self) -> None:
         if not self._should_stop():

@@ -997,6 +997,7 @@ def _validate_pass_reports(
 
 def _campaign_window(experiment, artifacts, session_id, session, reports, blockers, hashes):
     """Count adjacent, separately authorized windows without merging their order budgets."""
+    _validate_pass_session_summary(experiment, session_id, session, blockers)
     identity = session["identity"]
     calendar = resolve_calendar(identity["calendar_id"], identity["calendar_version"])
     end = instant(session["observations"]["observed_until"])
@@ -1009,7 +1010,6 @@ def _campaign_window(experiment, artifacts, session_id, session, reports, blocke
         if session_id in seen:
             raise ValueError("repeated paper session")
         seen.add(session_id)
-        _validate_pass_session_summary(experiment, session_id, session, blockers)
         _validate_pass_reports(experiment, session_id, session, reports, blockers)
         current = session["identity"]
         if any(current[key] != identity[key] for key in (
@@ -1058,12 +1058,13 @@ def _campaign_window(experiment, artifacts, session_id, session, reports, blocke
                 raise ValueError("duplicate or missing campaign order identity")
             orders.add(order["client_order_id"])
             broker_orders.add(order["broker_order_id"])
-        trades += _derive_session(session)["window"]["trades"]
+        trades += session["window"]["trades"]
         previous = session.get("previous_pass_session")
         if previous is None:
             break
         session_id = previous
         session = artifacts.read_paper_session_json(experiment.uuid, session_id)
+        _validate_pass_session_summary(experiment, session_id, session, blockers)
         reports = _read_required_reports(artifacts, experiment, session_id, blockers)
         path = artifacts.paper_session_path(experiment.uuid, session_id)
         hashes[f"campaign/{session_id}/session.json"] = _sha256_path(path)
