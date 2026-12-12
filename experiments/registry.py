@@ -150,7 +150,7 @@ class ExperimentRegistry:
     ) -> Experiment:
         """Update lifecycle status (not part of experiment_hash).
 
-        Enforces the CONTEXT.md transition matrix by default. Callers that
+        Enforces the transition matrix by default. Callers that
         need to replay an existing lifecycle (e.g. backfill) may pass
         ``enforce_matrix=False`` — this is an audit-only escape hatch, not a
         way to skip the rules in production code paths.
@@ -231,10 +231,7 @@ class ExperimentRegistry:
     def resume_experiment(self, uuid: str) -> Experiment:
         """Resume an Experiment from ``SUSPENDED`` to its ``suspended_from_status``.
 
-        Per CONTEXT.md this is the explicit operator confirmation step — never
-        an automatic restoration of trading authority. Resume is rejected if
-        ``suspended_from_status`` is missing or if the resume target is itself
-        suspended/live-of-suspended.
+        The operator confirms resumption separately from clearing a kill switch.
         """
         experiment = self.get(uuid)
         if experiment.promotion_status != PromotionStatus.SUSPENDED:
@@ -273,16 +270,7 @@ class ExperimentRegistry:
         *,
         set_by: str | None = None,
     ) -> tuple[Experiment, KillSwitchState]:
-        """Activate the kill switch for one Experiment.
-
-        Per CONTEXT.md:
-        - SOFT blocks new orders but leaves ``promotion_status`` unchanged.
-        - HARD / CATASTROPHIC also transitions the Experiment to SUSPENDED
-          (capturing ``suspended_from_status``).
-
-        Two Experiments sharing the same Strategy template are controlled
-        independently — this method only affects the named UUID.
-        """
+        """Activate a switch for one experiment without affecting other users of its strategy."""
         state = self.kill_switches.set(
             uuid, severity, reason, set_by=set_by
         )
@@ -310,13 +298,7 @@ class ExperimentRegistry:
         *,
         cleared_by: str | None = None,
     ) -> KillSwitchState:
-        """Clear (acknowledge) the active kill switch.
-
-        Per CONTEXT.md, resume from SUSPENDED requires explicit operator
-        confirmation — clearing the kill switch does NOT auto-resume. The
-        caller must invoke ``resume_experiment`` separately after the
-        postmortem is approved.
-        """
+        """Acknowledge a switch without automatically resuming the experiment."""
         return self.kill_switches.clear(uuid, cleared_by=cleared_by)
 
     def list_active_kill_switches(self) -> list[KillSwitchState]:

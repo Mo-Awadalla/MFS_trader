@@ -1,24 +1,4 @@
-"""Portfolio state derivation — KNOWN | PARTIAL | UNKNOWN.
-
-Per CONTEXT.md:
-
-- **KNOWN**  — current broker positions and pending exposure are fully
-  reconciled; safe to flatten and cancel safe orders.
-- **PARTIAL** — broker-reported net positions are fully known, but one or
-  more non-terminal orders are still reconciling and their final execution
-  cannot increase net exposure beyond configured limits; flatten confirmed
-  positions only after canceling or confirming outstanding orders; block new
-  orders; suspend Experiment; continue reconciliation.
-- **UNKNOWN** — broker truth cannot be established; future net exposure is
-  ambiguous; freeze; no flatten; no new orders; manual intervention required.
-
-The decision engine uses only ``PortfolioState``. ``ExposureConfidence`` is
-derived read-time telemetry for dashboards — never stored independently.
-
-A historically known fill does not authorize liquidation if pending orders
-could still change net exposure. Flatten only when the current reconciled
-broker position is confirmed with no ambiguous future exposure.
-"""
+"""An earlier fill cannot establish present exposure while broker orders are unresolved."""
 
 from __future__ import annotations
 

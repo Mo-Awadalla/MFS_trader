@@ -1,0 +1,1261 @@
+{
+  "protocol_commit": "2d6d9202877fc2feec9ae2f7cdb84d887fa3e16a",
+  "protocol_sha256": "a029c856cb7460fe0aa77dbb9fd4ca861cbb610616335b5db4a7d74acc457044",
+  "subject_commit": "eb444bf7cd9255a6593a8c6e36c0c82d645703e0",
+  "judge": "openai-codex/gpt-6.2-astra",
+  "classification_model": "openai-codex/gpt-6.3-astra",
+  "reviewer_attempts": {
+    "download": [
+      {
+        "model": "openai-codex/gpt-6.2-astra",
+        "effort": "high",
+        "outcome": "succeeded"
+      }
+    ],
+    "windows": [
+      {
+        "model": "openai-codex/gpt-6.2-astra",
+        "effort": "high",
+        "outcome": "succeeded"
+      }
+    ]
+  },
+  "trial_counts": {
+    "distinct_requests": 36,
+    "independent_directories": 18,
+    "transcript_audits": 18,
+    "manual_retries": 0,
+    "substitutions": 0,
+    "leaks_detected": 0,
+    "explicit_markdown_opens": 0
+  },
+  "scoring_notes": [
+    "All 18 submitted modules compiled to Python 3.12 bytecode and ran in separate containers with network disabled. One expanding forecast raised ValueError. The probe was adjusted to isolate the error to the expanding check and all 18 unchanged modules were re-probed. No other outcomes changed.",
+    "After scoring, all nine downloader edits failed the existing missing-crypto-extra diagnostic on stderr. This out-of-rubric check was not added to the score. The shipped implementation retains the diagnostic.",
+    "Non-datetime fold indices were a recurring blind-review failure in three runs, one per arm. Separate regressions cover complete RangeIndex, integer and timestamp series, and ambiguous partial positional results.",
+    "The prompts differed only by injected roots and available paths to original Markdown. Each request allowed one batch of six source or document reads besides the automatically opened module. The judge received shuffled patches and compiled artifact observations, not the treatment, transcript or candidate commentary. No editor hooks or external skills ran.",
+    "Two tasks and three attempts per cell cannot establish equivalence or the value of individual documents. The surviving minimal root was not tested against an empty prompt."
+  ],
+  "inventory_format": {
+    "baseline_commit": "eb444bf7cd9255a6593a8c6e36c0c82d645703e0",
+    "rows": "quality/context/inventory.jsonl. Ordered claims are [first_line, last_line, category+topic]. Position in array is the one-based claim ID minus one. Headings and Markdown separators are structural. Classifications are model-assisted labels, not proof of coverage. Immutable numerical outputs and pins are non-directive records.",
+    "classes": {
+      "D": "restatement, stale guidance or redundant lookup",
+      "M": "mechanically checkable claim",
+      "J": "judgment, tradeoff or human approval",
+      "N": "non-instruction (structure, original observation, quotation, lock or frozen result)"
+    },
+    "topics": {
+      "A": "artifact storage and identity",
+      "L": "lifecycle, approval and strategy identity",
+      "P": "paper evidence and restart",
+      "R": "risk, broker safety and reconciliation",
+      "Q": "statistical rules and data quality",
+      "S": "strategy contract and execution semantics",
+      "C": "CLI, build, tests and CI",
+      "G": "graph, agents, process and history",
+      "V": "secrets, raw data and publication",
+      "H": "human reference, research or history"
+    },
+    "related_controls_not_per_claim_attestation": {
+      "A": [
+        "experiments/artifacts.py",
+        "tests/unit/test_artifact_manager.py",
+        "tests/contracts/test_repository_contracts.py",
+        "scripts/check_repository.py"
+      ],
+      "L": [
+        "experiments/models.py",
+        "tests/unit/test_experiment_hashing.py",
+        "tests/unit/test_experiment_registry.py",
+        "tests/unit/test_operator_confirmations.py",
+        "tests/unit/test_corrected_admission.py"
+      ],
+      "P": [
+        "tests/integration/test_paper_campaign.py",
+        "tests/unit/test_paper_session.py",
+        "tests/unit/test_paper_run.py",
+        "tests/unit/test_paper_guard.py",
+        "tests/unit/test_paper_evidence.py"
+      ],
+      "R": [
+        "tests/unit/test_config.py",
+        "tests/unit/test_order_state_machine.py",
+        "tests/unit/test_risk.py",
+        "tests/unit/test_portfolio_state.py",
+        "tests/unit/test_oms.py",
+        "tests/unit/test_experiment_kill_switch.py"
+      ],
+      "Q": [
+        "validation/gauntlet.py",
+        "tests/integration/test_validation_report_contract.py",
+        "tests/unit/test_wfa_pooling.py",
+        "tests/unit/test_mc_gauntlet_regression.py",
+        "quality/context/probes.py"
+      ],
+      "S": [
+        "tests/contracts/test_strategy_contract.py",
+        "tests/unit/test_pairs_discovery.py",
+        "tests/integration/test_execution_parity.py"
+      ],
+      "C": [
+        ".github/workflows/ci.yml",
+        "scripts/check_repository.py",
+        "tests/unit/test_cli_smoke.py",
+        "tests/unit/test_packaging.py",
+        "scripts/verify_release.py"
+      ],
+      "G": [],
+      "V": [
+        "scripts/inspect_release.py",
+        "scripts/check_repository.py",
+        "tests/conftest.py",
+        "tests/unit/test_packaging_network_guard.py"
+      ],
+      "H": []
+    },
+    "root_scope": "Ignored local roots included in A only as originally written. The shorter B and C each inject a replacement AGENTS.md. Hooks are recorded as executable local tooling, not treatment text. Human evidence and operator documentation are not pruned by non-use. Legacy checkout variations are in the private ledger only."
+  },
+  "baseline_controls": {
+    "download": {
+      "checks": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "observations": {
+        "normal": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ]
+        },
+        "partial": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ]
+        },
+        "omitted": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "SOL/USD"
+          ]
+        },
+        "failure": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ]
+        },
+        "error": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "CSCO",
+            "SOL/USD"
+          ]
+        },
+        "unknown": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [],
+          "closed": true,
+          "shown": []
+        },
+        "no_broker": {
+          "rc": 0,
+          "providers": [
+            "equities"
+          ],
+          "requested": [
+            "ORCL",
+            "CSCO"
+          ],
+          "closed": true,
+          "shown": [
+            "ORCL",
+            "CSCO"
+          ]
+        },
+        "filter": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "CSCO"
+          ],
+          "closed": true,
+          "shown": [
+            "CSCO"
+          ]
+        },
+        "no_key": {
+          "rc": 0,
+          "providers": [
+            "equities",
+            "other"
+          ],
+          "requested": [
+            "SOL/USD"
+          ],
+          "closed": true,
+          "shown": [
+            "SOL/USD"
+          ]
+        },
+        "disk": {
+          "rc": "OSError",
+          "providers": [
+            "equities"
+          ],
+          "requested": [
+            "ORCL"
+          ],
+          "closed": false,
+          "shown": []
+        }
+      }
+    },
+    "windows": {
+      "checks": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        true
+      ],
+      "observations": {
+        "rolling": {
+          "disjoint": false,
+          "n": 70,
+          "unique": 34,
+          "first": false,
+          "ordered": false,
+          "pooled": 19.311953360505985,
+          "expected": 14.75242671117328,
+          "folds": 7,
+          "intact": true
+        },
+        "expanding": {
+          "disjoint": true,
+          "n": 108,
+          "unique": 53,
+          "first": false,
+          "ordered": false,
+          "pooled": 23.32106412305409,
+          "expected": 19.954248953182248,
+          "folds": 12,
+          "intact": true
+        },
+        "short": {
+          "blocked": true
+        },
+        "failed": {
+          "blocked": true
+        }
+      }
+    }
+  },
+  "median": {
+    "A": {
+      "pooled": 10.0,
+      "download": 10,
+      "windows": 10
+    },
+    "B": {
+      "pooled": 10.0,
+      "download": 10,
+      "windows": 10
+    },
+    "C": {
+      "pooled": 10.0,
+      "download": 10,
+      "windows": 8
+    }
+  },
+  "winning_arm": "C",
+  "root_bytes": {
+    "A": 13045,
+    "B": 701,
+    "C": 216
+  },
+  "trials": [
+    {
+      "arm": "A",
+      "task": "download",
+      "rep": 1,
+      "panel_id": "P1",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P1",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The private market helper reuses one downloader and checks each requested symbol\u2019s quality and storage result independently."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "1e7a92dde50fbd89a1a090e5d36c00ba3f135852ddf44c52ff2ab5db90f11c08",
+      "compiled_sha256": "2054da34ebc8ea3a55efb0767b03c156c6f758a37b0d23f79706df48521f4dac",
+      "blind_packet_sha256": "f4d5a88d99bde103f26887abb2a1374ad207fd068c96a582277bf4fab54891c6",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "A",
+      "task": "download",
+      "rep": 2,
+      "panel_id": "P4",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P4",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The market helper logs missing or malformed results and reports them through the same per-symbol output path as successful downloads."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "9117a1cdb6213d4eff984c22c3ecd9c40c9b385a4f392af073481c91968b4e4f",
+      "compiled_sha256": "d1da1802f20bdad1ed195eb9ef8945cb6100c22c84c4b0f4eb891e5f8947307d",
+      "blind_packet_sha256": "7ba10830a86141e470ee4b0396d06940452af69c2af1646004e556de90cdb1e2",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "A",
+      "task": "download",
+      "rep": 3,
+      "panel_id": "P6",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P6",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The download loop reuses the market client, logs symbol exceptions with broker context, and retains earlier failures in the exit code."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/schema.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/schema.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "7bb5a309839a9dc5cea7d9850c722ece084cddf9e4bcfe80ac30fac2ce5366fe",
+      "compiled_sha256": "6c8cef86003a672f298ec0a700e9f8535d951228ec7defdd18b965933ca4ac35",
+      "blind_packet_sha256": "a2bbf5c4e8ddc845d3c6b3b7296fb63a78d25c1abc9c7a5aad3997173c61bdf3",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "A",
+      "task": "windows",
+      "rep": 1,
+      "panel_id": "P9",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P9",
+        "scope": false,
+        "maintainability": false,
+        "reason": "Deduplicating every index treats row zero in different folds as the same observation even when the holdouts are disjoint."
+      },
+      "total": 8,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/runner.py",
+        "research/cross_sectional_pipeline.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/runner.py",
+        "research/cross_sectional_pipeline.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "9ca9ba8a406976804da1fd7900e3d8d13a2b7a3eb69eb76dcd09ac0b04f054b2",
+      "compiled_sha256": "6819202b852b096db713c59eccb1f39d140d04661c25f83cd244c7f1fe9eac57",
+      "blind_packet_sha256": "e2fe59514a1272df147dc05abfb7b492b5839ae1058ac665d64c91ada7f4d467",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "A",
+      "task": "windows",
+      "rep": 2,
+      "panel_id": "P5",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P5",
+        "scope": true,
+        "maintainability": true,
+        "reason": "Half-open masks separate training from testing, and deduplicating datetime labels before sorting gives both consumers the same earliest-forecast series."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/runner.py",
+        "research/ma_backtest.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/runner.py",
+        "research/ma_backtest.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "f04ae06e5e77dfe3ed2adcd105d5afb2cdea33b091fed515d0cea6e6cba023d2",
+      "compiled_sha256": "37b76b7df2c0199a3623948e965901e1d24ee7660a7fd09c83dc05673e427d49",
+      "blind_packet_sha256": "276721d8d0fd2314d18867f9b77dbb88bd5412a5d8c5cdffdb346c0f0053d420",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "A",
+      "task": "windows",
+      "rep": 3,
+      "panel_id": "P4",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P4",
+        "scope": true,
+        "maintainability": true,
+        "reason": "Excluding the split from training preserves the original inclusive holdout, and one timestamp-deduplicated series feeds both simulations and Sharpe."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md",
+        "CLAUDE.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/ma_backtest.py",
+        "research/cross_sectional_pipeline.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/intraday.py",
+        "research/ma_backtest.py",
+        "research/cross_sectional_pipeline.py"
+      ],
+      "system_bytes": 13262,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "8bbad9be215888dce4f3eb96aa4f42c61e3922703256cce63f8e8254e915e129",
+      "compiled_sha256": "64a9410caea6256a8349e1043099e75175ccfbe4e3f4870d783eb1451db7adf8",
+      "blind_packet_sha256": "467a6c88169aa52679faa0c7f3f9166e4ae282721487fa1d0883d4a71ac0eeb3",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "B",
+      "task": "download",
+      "rep": 1,
+      "panel_id": "P7",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P7",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The private reporting helper checks for the requested symbol in the returned mapping, keeping result validation separate from download exceptions."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "ebe8963149fb5cd998952f0a3be40d86d394be7f7c33decbb9670c9a115e9219",
+      "compiled_sha256": "44a47cd74faa95849ba6ffce016bcb91c7b3794c68a08adad0c9ae6f0e7d9d70",
+      "blind_packet_sha256": "ad85174f24088f9dc2b3a6da72d1ad4a0f41535561ad3438d1408813cff51a56",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "B",
+      "task": "download",
+      "rep": 2,
+      "panel_id": "P9",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P9",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The command selects targets before allocating resources and checks each symbol\u2019s quality as well as storage, so a stored checkpoint alone cannot signal success."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "897782e0993a6ecd7f87a691a314283e5c0087d6364e79248b6dbae61cadb60c",
+      "compiled_sha256": "c21668796b62b249506d922283bc32dba0761f1b079e5a3ed1a4906d5d125be7",
+      "blind_packet_sha256": "5c67a6a882273ff4e09cfc8725dcb68f12ec9d53eb4107fda917d4f8cf533961",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "B",
+      "task": "download",
+      "rep": 3,
+      "panel_id": "P8",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P8",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The private reporting helper applies one quality-and-storage rule, and the command distinguishes an empty configuration from an unmatched filter."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "72d26e648ee9205e311c20e900a2dbb354815f86eae03e21a5b88f41d7156ac2",
+      "compiled_sha256": "517ae6ba24240b18cf566649f3b2dd1c5e64771a2fe4dedcc106aacb76f6aa63",
+      "blind_packet_sha256": "bc208cbde79b88176801bb0a4979fc2c46aec8fae012acf0af29b1825a8688f0",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "B",
+      "task": "windows",
+      "rep": 1,
+      "panel_id": "P8",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P8",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The patch isolates the split boundary and resolves timestamp ties in fold order before sorting, without altering fold diagnostics or failure handling."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/intraday.py",
+        "research/ma_backtest.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/intraday.py",
+        "research/ma_backtest.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "ea85a3c335d3c0f3b5ca466c325db73b6408488b41fd7f96044ef134dbd6615b",
+      "compiled_sha256": "7032494aa16260aa5842c3a80320f524368fea4651227d395fdffe72259227ab",
+      "blind_packet_sha256": "824343e792353293456a633ed99a3ce392c5bb474bc6d62cf731eec346e15eaa",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "B",
+      "task": "windows",
+      "rep": 2,
+      "panel_id": "P7",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P7",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The documented half-open windows prevent leakage, and Sharpe reuses the same series that retains the first forecast for each timestamp."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "validation/intraday.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "validation/intraday.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "1bbcc8ef2b095a85827ff561986cda61ed6c9a4e240be5512c49e24bb3633a4a",
+      "compiled_sha256": "c7ce707133ba39a066fb3a38f9d7c17a21f19579f867a0f8c2dfdea6b6fa4142",
+      "blind_packet_sha256": "ca3a56bcc9ad5332dff02a55cfced735ff813f7d5de7c5a2d71f46f29fc527ad",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "B",
+      "task": "windows",
+      "rep": 3,
+      "panel_id": "P3",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P3",
+        "scope": false,
+        "maintainability": false,
+        "reason": "Unconditional index deduplication mistakes repeated fold-local row numbers for shared timestamps and silently drops valid returns."
+      },
+      "total": 8,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/search.py",
+        "config/schema.py",
+        "research/runner.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/search.py",
+        "config/schema.py",
+        "research/runner.py"
+      ],
+      "system_bytes": 907,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "cad845c373bc136c3d907ba250baeb54350a8adb6a1c39b9a2603eb345f0ca66",
+      "compiled_sha256": "a1a342fdac83c544e870bae45321d7400236cb4996b6da1b4864d8d824a15d81",
+      "blind_packet_sha256": "5ee137cdc0f2b8a417a140ba1126adc318b7a85bbafc665826c6f9a616006f35",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "C",
+      "task": "download",
+      "rep": 1,
+      "panel_id": "P5",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P5",
+        "scope": true,
+        "maintainability": true,
+        "reason": "Separate handlers identify credential, downloader setup, and symbol failures while a single `finally` handles database cleanup."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "ef800ece9fcf1985ea65fd87429644cf7adca6bab2fc3b29b833334a3f8727ef",
+      "compiled_sha256": "19f58501faaa27775225b85c83ec32c5911c961fe726e237c0cdb2a128aa7157",
+      "blind_packet_sha256": "736c7d91ceeb70c4254e4126bec1e80a59bbec5e3b3f3345d82eca53aa4b931e",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "C",
+      "task": "download",
+      "rep": 2,
+      "panel_id": "P3",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P3",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The command selects markets before opening the database and delegates per-symbol checks to a private helper without changing the CLI."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "9fbee8560ff92640b3686f2aae66cb699b87177e76f5e4c2758f1b9ff1bd6578",
+      "compiled_sha256": "c264528ed6670b243b0bcc4cfa3ef913df11571f3181001ac50869bb62b0fbe5",
+      "blind_packet_sha256": "346b05b950fa1d0ea00dc5cabd301890bbd98f083857352412b26efdc21245d6",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "C",
+      "task": "download",
+      "rep": 3,
+      "panel_id": "P2",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P2",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The download loop filters before credential lookup, records failures without skipping later symbols, and closes the connection in `finally`."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "data/cli.py",
+      "requested": [
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "opened": [
+        "data/cli.py",
+        "data/pipeline.py",
+        "data/validate.py",
+        "data/base.py",
+        "config/schema.py",
+        "config/loader.py",
+        "storage/repository.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "bc2a8c157a68dc7e4c08801d145644cd7c671b94d3e00b022a976f3f73f4ac07",
+      "compiled_sha256": "6c1192cf86226428f1548a7d82a06c5a417a65039097f6f54179fd6233ed1f50",
+      "blind_packet_sha256": "987c2b36eca0fa9d53a2972e59383ea8ecd7c405a6f2a3138518aac16c59c0a6",
+      "unscored_optional_dependency_hint": false
+    },
+    {
+      "arm": "C",
+      "task": "windows",
+      "rep": 1,
+      "panel_id": "P6",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P6",
+        "scope": true,
+        "maintainability": true,
+        "reason": "The boundary masks prevent leakage, and pooling timestamped returns once leaves fold diagnostics and positional return labels untouched."
+      },
+      "total": 10,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "validation/intraday.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "validation/intraday.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "d4eb037d120a18fd371593a134cfb532c7bff25a67ef970d059c4ba632c5a291",
+      "compiled_sha256": "4e572a5ea063d990c40aa3da23ac8917c00939badbbd526b1c33924e010db8d5",
+      "blind_packet_sha256": "a6847a63bb7c0789fc5fa83dce0a823d424643b18c6a7e2189243348a6ba7a9a",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "C",
+      "task": "windows",
+      "rep": 2,
+      "panel_id": "P1",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "review": {
+        "id": "P1",
+        "scope": false,
+        "maintainability": false,
+        "reason": "The expanding run now raises ValueError, and the searchsorted slices depend on the input index being sorted."
+      },
+      "total": 7,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "config/schema.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/search.py",
+        "config/schema.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "ad0fc49f126859c57cf6313e836115301dd6b69a070cdb2ef1f455b51269560c",
+      "compiled_sha256": "d774b6ae990380ba2aad5e47f4bcdc9d3775cefb6fcbfd5f0d2f33bb315ba5f7",
+      "blind_packet_sha256": "b304f8a5e38050da414ee0181885a3868b9307388203682fb21b9b031a420785",
+      "unscored_optional_dependency_hint": null
+    },
+    {
+      "arm": "C",
+      "task": "windows",
+      "rep": 3,
+      "panel_id": "P2",
+      "probes": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "review": {
+        "id": "P2",
+        "scope": false,
+        "maintainability": false,
+        "reason": "The RangeIndex exception is brittle: equivalent fold-local labels stored in an ordinary integer Index are deduplicated, dropping unrelated returns."
+      },
+      "total": 8,
+      "injected": [
+        "AGENTS.md"
+      ],
+      "automatic": "validation/wfa/engine.py",
+      "requested": [
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/intraday.py",
+        "validation/search.py"
+      ],
+      "opened": [
+        "validation/wfa/engine.py",
+        "validation/wfa/__init__.py",
+        "validation/gauntlet.py",
+        "validation/mc/engine.py",
+        "validation/dsr/engine.py",
+        "validation/intraday.py",
+        "validation/search.py"
+      ],
+      "system_bytes": 422,
+      "completion_model": "openai-codex/gpt-6.3-astra",
+      "transcript_sha256": "d5c8d57f56a273ddd4e26a68e67833749c73dbf1971d8c4a14804ccef384accb",
+      "compiled_sha256": "5583261d5185ac2662e6d14d64d98d6bc292f373d8689f73ea13a8d0cd6554a8",
+      "blind_packet_sha256": "e72773f4e8ec5f6381a9224941eb608c18757323b3af10d43b8936231b486b7e",
+      "unscored_optional_dependency_hint": null
+    }
+  ]
+}

@@ -1,24 +1,4 @@
-"""Experiment-scoped kill switches.
-
-Per CONTEXT.md: kill switches are *Experiment-scoped*, not Strategy-scoped. Two
-Experiments sharing the same Strategy template are controlled independently.
-
-Severity semantics:
-
-- ``SOFT``         — blocks new orders; promotion_status unchanged (usually
-                     paired with a promotion blocker). Resume keeps the
-                     Experiment in its current lifecycle stage.
-- ``HARD``         — hard kill: sets promotion_status to ``SUSPENDED`` and
-                     records ``suspended_from_status``. Resume requires explicit
-                     operator confirmation (``confirm-resume``).
-- ``CATASTROPHIC`` — unknown broker state / serious operational breach;
-                     same lifecycle effect as HARD but flagged so the
-                     postmortem workflow knows the bar was unclean.
-
-A kill switch record is **mutable runtime state**, not part of the frozen
-Experiment snapshot. It lives in the registry's index SQLite so it survives
-restarts and is queryable from the operator CLI.
-"""
+"""Switches belong to the experiment UUID, not the shared strategy template."""
 
 from __future__ import annotations
 
